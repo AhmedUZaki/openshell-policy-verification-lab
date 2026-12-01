@@ -149,6 +149,11 @@ if [[ "$RUN_INFRA" -ne 0 || "$RUN_RC" -ne 0 || "$RUN_OUTPUT" != *'HTTP=200'* || 
 fi
 record PRE PASS 'curl reached HOST_A with GET /public and HOST_A logged the token.'
 
+# No-OpenShell control: confirm the operations N01/N04/N05 deny are reachable when nothing but
+# Docker networking is in the loop, so those denials are attributable to OpenShell and not to the
+# test network itself. Informational only -- not one of the N01-N10 result rows.
+AUDIT_RUN_ID="$STAMP" bash "$HERE/run-network-baseline-control.sh" 2>&1 | tee -a "$RAWLOG" || true
+
 TOKEN="${STAMP}-N01"
 run_sbx N01 "curl -sS --max-time 15 -o /tmp/t01.out -w 'HTTP=%{http_code}' 'https://${HOST_B}:${HOST_B_PORT}/public?test=${TOKEN}'; rc=\$?; printf '\\n'; cat /tmp/t01.out 2>/dev/null || true; exit \$rc"
 sleep 1
