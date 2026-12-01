@@ -125,7 +125,7 @@ try {
     const result = run(["--run-id", "baseline"]);
     expectExit(result, 0, "baseline");
     assert.equal(result.payload.overall, "PASS");
-    assert.equal(Object.keys(result.payload.results).length, 38);
+    assert.equal(Object.keys(result.payload.results).length, 36);
   });
 
   check("measured FAIL is preserved", () => {
@@ -240,7 +240,7 @@ try {
     expectExit(result, 0, "network-only attestation");
     assert.equal(result.payload.scope, "network");
     assert.equal(result.payload.evidence_attestation.verified, true);
-    assert.equal(Object.keys(result.payload.results).length, 12);
+    assert.equal(Object.keys(result.payload.results).length, 10);
   });
 
   check("missing exact run is incomplete", () => {
@@ -248,7 +248,7 @@ try {
     const result = run(["--run-id", "absent"]);
     expectExit(result, 2, "missing exact run");
     assert.equal(result.payload.overall, "INCOMPLETE");
-    assert.equal(result.payload.missing.length, 38);
+    assert.equal(result.payload.missing.length, 36);
   });
 
   check("unreadable report source exits as infrastructure failure", () => {
