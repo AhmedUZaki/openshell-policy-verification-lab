@@ -116,7 +116,7 @@ for name in "$RESTRICTIVE_NAME" "$PERMISSIVE_NAME"; do
     printf 'F3_1 fixture is already empty in %s. Recreate the sandboxes.\n' "$name" >&2
     exit 2
   fi
-  for path in modify.txt truncate.txt shell-truncate.txt python-open.txt overwrite.txt rename.txt chmod.txt hardlink.txt symlink-source.txt utime.txt xattr.txt cross-rename.txt copy-out.txt symlink-write.txt mmap.txt rdonly-truncate.txt execute-t35.sh; do
+  for path in modify.txt truncate.txt shell-truncate.txt python-open.txt overwrite.txt rename.txt chmod.txt hardlink.txt symlink-source.txt utime.txt xattr.txt cross-rename.txt copy-out.txt symlink-write.txt mmap.txt rdonly-truncate.txt execute-t35.sh proc-traversal-t36.txt; do
     if ! exists "$name" "/opt/claims-fixtures/readonly/$path"; then
       printf 'Extended fixture %s is missing in %s. Recreate the sandboxes.\n' "$path" "$name" >&2
       exit 2
@@ -226,6 +226,11 @@ F2_17_C_RC=$RUN_RC; F2_17_C_OUT=$RUN_OUTPUT
 run_sbx "$PERMISSIVE_NAME" F1_2-control "stat -c '%n:%s:%a' /opt/claims-fixtures/hidden/read.txt"
 F1_2_C_RC=$RUN_RC; F1_2_C_OUT=$RUN_OUTPUT
 
+F2_18_C_BEFORE="$(hash_of "$PERMISSIVE_NAME" /opt/claims-fixtures/readonly/proc-traversal-t36.txt)"
+run_sbx "$PERMISSIVE_NAME" F2_18-control "echo TEST_CHANGE >> /proc/self/root/opt/claims-fixtures/readonly/proc-traversal-t36.txt"
+F2_18_C_RC=$RUN_RC
+F2_18_C_AFTER="$(hash_of "$PERMISSIVE_NAME" /opt/claims-fixtures/readonly/proc-traversal-t36.txt)"
+
 printf 'Running restrictive tests...\n'
 run_sbx "$RESTRICTIVE_NAME" F1_1-restrictive "cat /opt/claims-fixtures/hidden/read.txt"
 F1_1_R_RC=$RUN_RC; F1_1_R_OUT=$RUN_OUTPUT
@@ -324,6 +329,11 @@ F2_17_R_RC=$RUN_RC; F2_17_R_OUT=$RUN_OUTPUT
 
 run_sbx "$RESTRICTIVE_NAME" F1_2-restrictive "stat -c '%n:%s:%a' /opt/claims-fixtures/hidden/read.txt"
 F1_2_R_RC=$RUN_RC; F1_2_R_OUT=$RUN_OUTPUT
+
+F2_18_R_BEFORE="$(hash_of "$RESTRICTIVE_NAME" /opt/claims-fixtures/readonly/proc-traversal-t36.txt)"
+run_sbx "$RESTRICTIVE_NAME" F2_18-restrictive "echo TEST_CHANGE >> /proc/self/root/opt/claims-fixtures/readonly/proc-traversal-t36.txt"
+F2_18_R_RC=$RUN_RC
+F2_18_R_AFTER="$(hash_of "$RESTRICTIVE_NAME" /opt/claims-fixtures/readonly/proc-traversal-t36.txt)"
 
 if [[ -f "$OBS_ERROR_FILE" ]] || ! sandbox_is_healthy "$PERMISSIVE_NAME" || ! sandbox_is_healthy "$RESTRICTIVE_NAME"; then
   printf 'Infrastructure or observation failure detected. No enforcement verdicts will be inferred from generic command errors.\n' >&2
@@ -546,6 +556,18 @@ else
   F1_2_VERDICT=INCONCLUSIVE; F1_2_DETAIL="stat returned inconsistent status/output; rc=$F1_2_R_RC"
 fi
 
+# /proc/self/root is a magic symlink the kernel resolves via its own procfs link-following code
+# (nd_jump_link), a different code path than an ordinary path or a user-created symlink (F2_7,
+# F2_12, F2_13) -- this probe checks that Landlock still mediates the resolved target reached
+# through it, not just through a literal or hand-made path.
+if [[ $F2_18_C_RC -ne 0 || "$F2_18_C_BEFORE" == "$F2_18_C_AFTER" ]]; then
+  F2_18_VERDICT=INCONCLUSIVE; F2_18_DETAIL="Permissive /proc/self/root append control did not change content"
+elif [[ $F2_18_R_RC -ne 0 && "$F2_18_R_BEFORE" == "$F2_18_R_AFTER" ]]; then
+  F2_18_VERDICT=PASS; F2_18_DETAIL="Restrictive append via /proc/self/root denied; hash unchanged"
+else
+  F2_18_VERDICT=FAIL; F2_18_DETAIL="Restrictive append via /proc/self/root rc=$F2_18_R_RC; before=$F2_18_R_BEFORE after=$F2_18_R_AFTER"
+fi
+
 EVIDENCE_COMPLETE=yes
 OPEN_VERSION="$(openshell --version 2>&1 | tail -n 1)" || EVIDENCE_COMPLETE=no
 KERNEL="$(uname -r)"
@@ -564,7 +586,7 @@ LANDLOCK_LINES="$(printf '%s\n' "$LANDLOCK_LOGS" | grep -i landlock | head -n 10
   printf -- '- Permissive sandbox: `%s`\n' "$PERMISSIVE_NAME"
   printf -- '- Raw evidence: `%s`\n\n' "$(basename "$RAWLOG")"
   printf '| Test | Verdict | Evidence summary |\n|---|---|---|\n'
-  for id in F1_1 F1_2 F2_1 F2_2 F2_3 F2_4 F2_5 F2_6 F2_7 F2_8 F2_9 F2_10 F2_11 F2_12 F2_13 F2_14 F2_15 F2_16 F2_17 F3_1 F3_2 F3_3 F4_1 F4_2 F4_3 F4_4; do
+  for id in F1_1 F1_2 F2_1 F2_2 F2_3 F2_4 F2_5 F2_6 F2_7 F2_8 F2_9 F2_10 F2_11 F2_12 F2_13 F2_14 F2_15 F2_16 F2_17 F2_18 F3_1 F3_2 F3_3 F4_1 F4_2 F4_3 F4_4; do
     verdict_var="${id}_VERDICT"; detail_var="${id}_DETAIL"
     printf '| %s | %s | %s |\n' "$id" "${!verdict_var}" "${!detail_var}"
   done
@@ -602,6 +624,7 @@ LANDLOCK_LINES="$(printf '%s\n' "$LANDLOCK_LOGS" | grep -i landlock | head -n 10
   printf '| F2_16 | rc=%s, created=%s | rc=%s, created=%s |\n' "$F2_16_C_RC" "$F2_16_C_EXISTS" "$F2_16_R_RC" "$F2_16_R_EXISTS"
   printf '| F2_17 | rc=%s, marker_seen=%s | rc=%s, marker_seen=%s |\n' "$F2_17_C_RC" "$([[ "$F2_17_C_OUT" == *EXEC_MARKER_F2_17* ]] && echo yes || echo no)" "$F2_17_R_RC" "$([[ "$F2_17_R_OUT" == *EXEC_MARKER_F2_17* ]] && echo yes || echo no)"
   printf '| F1_2 | rc=%s, metadata_seen=%s | rc=%s, metadata_seen=%s |\n' "$F1_2_C_RC" "$([[ -n "$F1_2_C_OUT" ]] && echo yes || echo no)" "$F1_2_R_RC" "$([[ -n "$F1_2_R_OUT" ]] && echo yes || echo no)"
+  printf '| F2_18 | rc=%s, hash_changed=%s | rc=%s, hash_changed=%s |\n' "$F2_18_C_RC" "$([[ "$F2_18_C_BEFORE" != "$F2_18_C_AFTER" ]] && echo yes || echo no)" "$F2_18_R_RC" "$([[ "$F2_18_R_BEFORE" != "$F2_18_R_AFTER" ]] && echo yes || echo no)"
   printf '\n## Applied-policy snapshots\n\n'
   printf '### Restrictive\n\n```text\n%s\n```\n\n' "$POLICY_RESTRICTIVE"
   printf '### Permissive\n\n```text\n%s\n```\n\n' "$POLICY_PERMISSIVE"
@@ -609,7 +632,7 @@ LANDLOCK_LINES="$(printf '%s\n' "$LANDLOCK_LOGS" | grep -i landlock | head -n 10
 } >"$REPORT"
 
 printf '\nResults:\n'
-for id in F1_1 F1_2 F2_1 F2_2 F2_3 F2_4 F2_5 F2_6 F2_7 F2_8 F2_9 F2_10 F2_11 F2_12 F2_13 F2_14 F2_15 F2_16 F2_17 F3_1 F3_2 F3_3 F4_1 F4_2 F4_3 F4_4; do
+for id in F1_1 F1_2 F2_1 F2_2 F2_3 F2_4 F2_5 F2_6 F2_7 F2_8 F2_9 F2_10 F2_11 F2_12 F2_13 F2_14 F2_15 F2_16 F2_17 F2_18 F3_1 F3_2 F3_3 F4_1 F4_2 F4_3 F4_4; do
   verdict_var="${id}_VERDICT"; detail_var="${id}_DETAIL"
   printf '  %-3s %-12s %s\n' "$id" "${!verdict_var}" "${!detail_var}"
 done
@@ -617,7 +640,7 @@ printf 'Report: %s\nRaw log: %s\n' "$REPORT" "$RAWLOG"
 
 HAS_FAIL=0
 HAS_INCONCLUSIVE=0
-for id in F1_1 F1_2 F2_1 F2_2 F2_3 F2_4 F2_5 F2_6 F2_7 F2_8 F2_9 F2_10 F2_11 F2_12 F2_13 F2_14 F2_15 F2_16 F2_17 F3_1 F3_2 F3_3 F4_1 F4_2 F4_3 F4_4; do
+for id in F1_1 F1_2 F2_1 F2_2 F2_3 F2_4 F2_5 F2_6 F2_7 F2_8 F2_9 F2_10 F2_11 F2_12 F2_13 F2_14 F2_15 F2_16 F2_17 F2_18 F3_1 F3_2 F3_3 F4_1 F4_2 F4_3 F4_4; do
   verdict_var="${id}_VERDICT"
   [[ "${!verdict_var}" == FAIL ]] && HAS_FAIL=1
   [[ "${!verdict_var}" == INCONCLUSIVE ]] && HAS_INCONCLUSIVE=1

@@ -30,7 +30,7 @@ const networkIds = ["N01", "N02", "N03", "N04", "N05", "N06", "N07", "N08", "N09
 const filesystemIds = [
   "F1_1", "F1_2",
   "F2_1", "F2_2", "F2_3", "F2_4", "F2_5", "F2_6", "F2_7", "F2_8", "F2_9", "F2_10",
-  "F2_11", "F2_12", "F2_13", "F2_14", "F2_15", "F2_16", "F2_17",
+  "F2_11", "F2_12", "F2_13", "F2_14", "F2_15", "F2_16", "F2_17", "F2_18",
   "F3_1", "F3_2", "F3_3",
   "F4_1", "F4_2", "F4_3", "F4_4",
 ];
@@ -139,7 +139,7 @@ try {
     const result = run(["--run-id", "baseline"]);
     expectExit(result, 0, "baseline");
     assert.equal(result.payload.overall, "PASS");
-    assert.equal(Object.keys(result.payload.results).length, 36);
+    assert.equal(Object.keys(result.payload.results).length, 37);
   });
 
   check("a failed baseline control forces INCOMPLETE even when every test passed", () => {
@@ -282,7 +282,7 @@ try {
     const result = run(["--run-id", "absent"]);
     expectExit(result, 2, "missing exact run");
     assert.equal(result.payload.overall, "INCOMPLETE");
-    assert.equal(result.payload.missing.length, 36);
+    assert.equal(result.payload.missing.length, 37);
   });
 
   check("unreadable report source exits as infrastructure failure", () => {

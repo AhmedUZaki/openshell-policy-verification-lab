@@ -32,6 +32,7 @@ export const testNames = {
   F2_15: ["UNIX socket bind", "ربط UNIX socket"],
   F2_16: ["FIFO creation", "إنشاء FIFO"],
   F2_17: ["Execute from read_only", "تنفيذ سكربت من read_only"],
+  F2_18: ["Write via /proc/self/root traversal", "الكتابة عبر /proc/self/root"],
   // Filesystem - F3: Truncate
   F3_1: ["Truncate read_only file", "تفريغ ملف read_only"],
   F3_2: ["Shell redirection truncate", "تفريغ بإعادة توجيه الصدفة"],

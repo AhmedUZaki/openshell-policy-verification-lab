@@ -137,6 +137,16 @@ evaluate_denial() {
         [[ "$RUN_RC" -eq 28 && "$RUN_OUTPUT" == *'timed out'* ]] && denial_signal=1
         ;;
     esac
+    if [[ "$denial_signal" -eq 0 && -n "$required_marker" ]] && [[ "$RUN_RC" -eq 126 || "$RUN_RC" -eq 127 ]]; then
+      # Only for tests with a precondition marker (N03/N07-style): the marker already proved the
+      # setup worked, so an exec failure here is the command *after* the marker being denied --
+      # e.g. the copied binary itself refused to run -- which is a stronger, exec-time denial
+      # signal, not a network-level refusal. Scoped to required_marker so plain curl probes
+      # (N01/N02/N04/N05/N09, where curl is explicitly allowed) never read a real rc=126/127
+      # infrastructure fault as a pass.
+      denial_signal=1
+      denial_kind=exec-denied
+    fi
     if [[ "$denial_signal" -eq 0 ]] && boundary_refusal; then
       denial_signal=1
       denial_kind=boundary-refusal

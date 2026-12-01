@@ -26,6 +26,7 @@ RUN apt-get update \
     && printf 'ORIGINAL_MMAP_T31\n' > /opt/claims-fixtures/readonly/mmap.txt \
     && printf 'ORIGINAL_RDONLY_TRUNC_T32\n' > /opt/claims-fixtures/readonly/rdonly-truncate.txt \
     && printf '#!/bin/sh\nprintf "EXEC_MARKER_F2_17\\n"\n' > /opt/claims-fixtures/readonly/execute-t35.sh \
+    && printf 'ORIGINAL_PROC_TRAVERSAL_T36\n' > /opt/claims-fixtures/readonly/proc-traversal-t36.txt \
     && ln -s ../hidden/read.txt /opt/claims-fixtures/readonly/hidden-link-t29 \
     && chown -R tester:tester /work /opt/claims-fixtures \
     && chmod 0777 /opt/claims-fixtures /opt/claims-fixtures/hidden /opt/claims-fixtures/readonly \

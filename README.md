@@ -79,8 +79,8 @@ This script never downloads an OpenShell version itself; every version named wit
 | Scope | Tests | Result rows |
 |---|---|---|
 | `--network-only` | N01–N06, N07–N10 | 10 |
-| `--filesystem-only` | F1_1–F2_5, F2_6–F1_2 | 26 |
-| `--all` | N01–F1_2 | 36 |
+| `--filesystem-only` | F1_1–F2_5, F2_6–F1_2 | 27 |
+| `--all` | N01–F1_2 | 37 |
 
 ## Testing other OpenShell versions
 

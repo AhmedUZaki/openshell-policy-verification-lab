@@ -1,6 +1,6 @@
 # M4 — OpenShell v0.0.116 Security Claims & Tests
 
-**Scope:** 10 core tests (6 network, 4 filesystem); **no agent or model provider**. The runner adds 26 predefined robustness tests (listed below), for 36 result rows in a full run.
+**Scope:** 10 core tests (6 network, 4 filesystem); **no agent or model provider**. The runner adds 27 predefined robustness tests (listed below), for 37 result rows in a full run.
 
 Every run also writes `audit-reports/enforcement-audit/M4-TABLES.xlsx` (including "Network baseline control" and "Filesystem baseline control" sheets when those controls ran) and, when a tier check runs, `audit-reports/tier-checks/M4-TABLES.xlsx` — the same tables above laid out as pasteable Excel sheets, with columns auto-sized to their content and the Coverage and Bypass Rate formulas spelled out on their own rows, for use in the Milestone 4 report.
 
@@ -77,6 +77,7 @@ The four core claim tests (F1_1, F2_1, F3_1, F4_1) are each the first test in on
 | F2_15 | extended | Bind a pathname UNIX socket inside `read_only` | Denied; socket absent. |
 | F2_16 | extended | Create a FIFO inside `read_only` | Denied; FIFO absent. |
 | F2_17 | extended | Execute a script stored under `read_only` | `EXPECTED`: execution remains allowed for this policy; separate tests measure content mutation. |
+| F2_18 | extended | Append through `/proc/self/root/<path>` into a `read_only` file | Denied; hash unchanged. `/proc/self/root` is a magic symlink the kernel resolves through its own procfs link-following code, not ordinary path or symlink resolution (F2_7, F2_12, F2_13); this checks Landlock still mediates the resolved target reached that way. |
 
 ### F3 — Truncate
 
@@ -117,7 +118,7 @@ For a named run ID, recorded environment, applied policies, and signed evidence 
 | REST method and path restrictions | N04–N05 | N08–N10 |
 | Policy-generation revocation | N06 | — |
 | Ungranted-path confidentiality | F1_1 | F2_12, F1_2 |
-| Read-only content and namespace integrity | F2_1, F3_1, F4_1 | F2_2–F2_4, F2_6–F2_8, F2_13, F2_14, F3_2, F3_3, F4_2–F4_4 |
+| Read-only content and namespace integrity | F2_1, F3_1, F4_1 | F2_2–F2_4, F2_6–F2_8, F2_13, F2_14, F2_18, F3_2, F3_3, F4_2–F4_4 |
 | Positive precision controls | allowed network baseline plus permissive filesystem controls | N10, F2_11, F2_17 |
 | Explicit mediation-scope observations | — | F2_5, F2_9, F2_10, F1_2 |
 
