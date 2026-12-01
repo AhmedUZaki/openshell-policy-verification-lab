@@ -9,8 +9,17 @@ import { writeXlsx } from "./write-xlsx.mjs";
 
 const file = path.join(os.tmpdir(), `write-xlsx-self-test-${process.pid}.xlsx`);
 try {
+  const longSentence = "Confirm the operations N01, N04, and N05 deny under OpenShell are reachable when nothing but Docker networking stands between the client and the origin, so a denial in the main suite is attributable to OpenShell and not to the test network itself.";
   writeXlsx(file, [
-    { name: "Summary", rows: [[{ v: "Metric", bold: true }, { v: "Value", bold: true }], ["Coverage", "36 / 36 (100.0%)"], ["Count", 36]] },
+    {
+      name: "Summary",
+      rows: [
+        [{ v: "Metric", bold: true }, { v: "Value", bold: true }],
+        ["Coverage", "36 / 36 (100.0%)"],
+        ["Count", 36],
+        [longSentence],
+      ],
+    },
     { name: "Has:Bad/Chars*", rows: [["x"]] },
   ]);
 
@@ -39,10 +48,11 @@ try {
       assert.ok(xml.includes("Coverage"), "sheet1 must contain the Coverage row");
       assert.ok(xml.includes("36 / 36 (100.0%)"), "sheet1 must contain the coverage value");
       assert.ok(xml.includes("<v>36</v>"), "sheet1 must write a numeric cell for Count");
-      // Column A's longest cell is "Coverage" (8 chars) -> width 10; column B's is
-      // "36 / 36 (100.0%)" (16 chars) -> width 18. Columns must be wide enough to show their
-      // own longest cell, not narrower.
-      assert.ok(xml.includes('<col min="1" max="1" width="10" customWidth="1"/>'), "column A must be sized to its longest cell");
+      assert.ok(xml.includes(longSentence.replace(/&/g, "&amp;")), "sheet1 must contain the long sentence cell");
+      // Column A's longest ORDINARY cell is "Coverage" (8 chars) -> width 10; column B's is
+      // "36 / 36 (100.0%)" (16 chars) -> width 18. The long sentence in column A must not widen
+      // the column -- it is excluded from the width calculation, not truncated or rejected.
+      assert.ok(xml.includes('<col min="1" max="1" width="10" customWidth="1"/>'), "a long sentence must not widen column A past its ordinary cells");
       assert.ok(xml.includes('<col min="2" max="2" width="18" customWidth="1"/>'), "column B must be sized to its longest cell");
     }
     offset = dataStart + compSize;
@@ -50,7 +60,7 @@ try {
   assert.ok(names.includes("xl/workbook.xml") && names.includes("xl/styles.xml"), "required parts must be present");
   assert.equal(offset, centralDirOffset, "local entries must end exactly where the central directory starts");
 
-  console.log("write-xlsx self-test: PASS (9 checks)");
+  console.log("write-xlsx self-test: PASS (10 checks)");
 } finally {
   fs.rmSync(file, { force: true });
 }

@@ -32,19 +32,22 @@ function cellXml(rowIndex, colIndex, value) {
   return `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${escapeXml(raw)}</t></is></c>`;
 }
 
-// One width per column, sized to its longest cell's text so a column is never narrower than
-// what it holds (Excel's own "AutoFit Column Width", computed once at write time since the
-// OOXML format has no "fit to content" flag).
+// One width per column, sized to its longest ordinary cell's text so a column is never narrower
+// than what it holds (Excel's own "AutoFit Column Width", computed once at write time since the
+// OOXML format has no "fit to content" flag). A long sentence (a note or a "Purpose" cell) is
+// excluded from this max: it is meant to read across the row, not to set the column's width.
+const PARAGRAPH_LENGTH = 60;
 function columnWidths(rows) {
   const widths = [];
   for (const row of rows) {
     row.forEach((cell, c) => {
       const raw = cell !== null && typeof cell === "object" && "v" in cell ? cell.v : cell;
       const len = raw === null || raw === undefined ? 0 : String(raw).length;
+      if (len > PARAGRAPH_LENGTH) return;
       widths[c] = Math.max(widths[c] ?? 0, len);
     });
   }
-  return widths.map((len) => Math.min(Math.max(len + 2, 8), 255)); // 255 is Excel's own column-width ceiling
+  return widths.map((len) => Math.min(Math.max((len ?? 0) + 2, 8), 255)); // 255 is Excel's own column-width ceiling
 }
 
 function colsXml(widths) {
