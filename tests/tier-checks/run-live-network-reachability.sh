@@ -3,7 +3,7 @@
 # (docs/CLAIMS.md, "Policy comparisons"). check-tier-monotonicity.mjs only reads policy TEXT;
 # this creates a real sandbox per tier and makes a real, safe, GET-only request to each public
 # host, so it answers "does OpenShell actually enforce this tier boundary" rather than "does
-# the policy text claim to" -- the same standard N11 used for its live egress proof.
+# the policy text claim to".
 #
 # Destinations (from the vendored presets in tests/tier-checks/nemoclaw-tiers/presets/):
 #   - pypi.org   (pypi preset):    absent from Restricted, present from Balanced onward.

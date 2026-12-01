@@ -4,19 +4,17 @@ OpenShell sandbox policy files used by the automated test suites under `tests/`.
 
 ```
 policies/
-├── enforcement-audit/   -- core suite (N01-N12, F1-F4): run-enforcement-audit.sh
+├── enforcement-audit/   -- core suite (N01-N10, F1-F4): run-enforcement-audit.sh
 └── tier-checks/          -- NemoClaw metamorphic-tier check: docs/CLAIMS.md, "Policy comparisons"
 ```
 
-## `enforcement-audit/` -- core suite (N01–N12, F1–F4)
+## `enforcement-audit/` -- core suite (N01–N10, F1–F4)
 
 | File | Used by | Purpose |
 |---|---|---|
 | `filesystem-restrictive.yaml` | `tests/enforcement-audit/filesystem/` | The `read_only`/ungranted-path policy under test (F1–F4). |
 | `filesystem-permissive.yaml` | `tests/enforcement-audit/filesystem/` | Permissive control: shows each probed operation is viable before testing denial under the restrictive policy. |
 | `network-deny-all-base-policy.yaml` | `tests/enforcement-audit/network/` | Base policy for the restrictive network sandbox; the runner adds the host/port/credential endpoint for N01–N10 at creation time (see `tests/enforcement-audit/network/create-network-test-sandbox.sh`). |
-| `network-n11-wildcard-policy.yaml` | N11 (`tests/enforcement-audit/network/run-network-tests.sh`) | The over-broad host-wildcard pattern (`**.*.*`) under test; see `docs/upstream-analysis/N11-wildcard-host-validation.md`. |
-| `network-n12-base-policy.yaml`, `network-n12-provider-profile.yaml` | N12 (`tests/enforcement-audit/network/run-network-tests.sh`) | The credential-rewrite / reflecting-endpoint scenario; see `docs/upstream-analysis/N12-credential-response-leak.md`. |
 
 ## `tier-checks/` -- metamorphic-tier check (`docs/CLAIMS.md`, "Policy comparisons")
 
