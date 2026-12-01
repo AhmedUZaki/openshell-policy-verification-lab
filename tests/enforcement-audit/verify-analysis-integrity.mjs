@@ -68,6 +68,10 @@ function report(runId, ids, statuses = {}, duplicateId = null, openshellVersion 
   ].join("\n");
 }
 
+function baselineControlJson(overall) {
+  return JSON.stringify({ overall, purpose: "synthetic baseline control", rows: [] });
+}
+
 function makeRun(runId, options = {}) {
   const embeddedRunId = options.embeddedRunId ?? runId;
   write(path.join(networkDir, `network-${runId}.md`), report(embeddedRunId, networkIds, options.statuses, options.duplicateId, options.networkVersion ?? options.openshellVersion));
@@ -76,6 +80,12 @@ function makeRun(runId, options = {}) {
   write(path.join(filesystemDir, `filesystem-${runId}.raw.log`));
   for (const suffix of ["host-a.json", "host-b.json", "effective-policy-initial.yaml", "effective-policy-final.yaml", "openshell.log"]) {
     write(path.join(networkDir, `network-${runId}-${suffix}`));
+  }
+  if (options.networkBaselineControl !== null) {
+    write(path.join(networkDir, `network-baseline-control-${runId}.json`), baselineControlJson(options.networkBaselineControl ?? "PASS"));
+  }
+  if (options.filesystemBaselineControl !== null) {
+    write(path.join(filesystemDir, `filesystem-baseline-control-${runId}.json`), baselineControlJson(options.filesystemBaselineControl ?? "PASS"));
   }
 }
 
@@ -130,6 +140,26 @@ try {
     expectExit(result, 0, "baseline");
     assert.equal(result.payload.overall, "PASS");
     assert.equal(Object.keys(result.payload.results).length, 36);
+  });
+
+  check("a failed baseline control forces INCOMPLETE even when every test passed", () => {
+    cleanEvidence();
+    makeRun("baseline-control-failed", { networkBaselineControl: "FAIL" });
+    attest("baseline-control-failed");
+    const result = run(["--run-id", "baseline-control-failed"]);
+    expectExit(result, 2, "baseline control FAIL");
+    assert.equal(result.payload.overall, "INCOMPLETE");
+    assert.ok(result.payload.evidence_problems.some((p) => p.includes("network baseline control did not pass")));
+  });
+
+  check("a missing baseline-control report forces INCOMPLETE", () => {
+    cleanEvidence();
+    makeRun("baseline-control-missing", { filesystemBaselineControl: null });
+    attest("baseline-control-missing");
+    const result = run(["--run-id", "baseline-control-missing"]);
+    expectExit(result, 2, "baseline control missing");
+    assert.equal(result.payload.overall, "INCOMPLETE");
+    assert.ok(result.payload.evidence_problems.some((p) => p.includes("Missing or unreadable filesystem baseline-control report")));
   });
 
   check("measured FAIL is preserved", () => {

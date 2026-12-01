@@ -13,8 +13,8 @@ services:
     depends_on:
       - origin
     ports:
-      - "443:443"
-      - "444:444"
+      - "127.0.0.1:443:443"
+      - "127.0.0.1:444:444"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./.runtime/logs:/logs

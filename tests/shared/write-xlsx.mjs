@@ -8,7 +8,12 @@ import path from "node:path";
 import zlib from "node:zlib";
 
 function escapeXml(value) {
-  return String(value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[ch]));
+  // XML 1.0 forbids most control characters outright (tab/CR/LF are the only ones allowed);
+  // an evidence string pulled from command output could contain one (e.g. an ANSI escape byte),
+  // and Excel treats that as file corruption, so strip them before escaping the reserved chars.
+  return String(value)
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "")
+    .replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[ch]));
 }
 
 function colLetter(index) {

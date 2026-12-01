@@ -140,6 +140,20 @@ if (networkFile && scope !== "filesystem") {
 if (filesystemFile && scope !== "network") {
   requireEvidenceFile(filesystemDir, `filesystem-${selectedRunId}.raw.log`, evidenceProblems);
 }
+// The no-OpenShell baseline control is what makes a denial attributable to OpenShell rather than
+// to Docker networking, DNS, the local test origin, or ordinary file permissions; its own report
+// was previously only decoration in M4-TABLES.xlsx and never affected this verdict, so a failed
+// baseline control could sit next to a PASS. Gate on it the same way as any other evidence file.
+function checkBaselineControl(directory, prefix, label) {
+  const data = readBaselineControlJson(directory, `${prefix}-baseline-control`);
+  if (!data) {
+    evidenceProblems.push(`Missing or unreadable ${label} baseline-control report for run ${selectedRunId}.`);
+  } else if (data.overall !== "PASS") {
+    evidenceProblems.push(`The ${label} baseline control did not pass (overall: ${data.overall ?? "unknown"}); denials cannot be attributed to OpenShell.`);
+  }
+}
+if (networkFile && scope !== "filesystem") checkBaselineControl(networkDir, "network", "network");
+if (filesystemFile && scope !== "network") checkBaselineControl(filesystemDir, "filesystem", "filesystem");
 const attestation = selectedRunId
   ? verifyEvidenceAttestation({ root, runId: selectedRunId, scope })
   : { verified: false, fingerprint: null, files: 0, problems: ["No run ID was available for evidence attestation verification."] };

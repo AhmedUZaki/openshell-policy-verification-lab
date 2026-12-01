@@ -18,6 +18,13 @@ done
 # shellcheck disable=SC1090
 source "$ORIGIN_STATE"
 
+for pair in "HOST_A:$HOST_A" "HOST_B:$HOST_B"; do
+  [[ "${pair#*:}" =~ ^[A-Za-z0-9.-]+$ ]] || { printf 'Unsafe %s value in %s: %s\n' "${pair%%:*}" "$ORIGIN_STATE" "${pair#*:}" >&2; exit 2; }
+done
+for pair in "HOST_A_PORT:$HOST_A_PORT" "HOST_B_PORT:$HOST_B_PORT"; do
+  [[ "${pair#*:}" =~ ^[0-9]+$ ]] || { printf 'Unsafe %s value in %s: %s\n' "${pair%%:*}" "$ORIGIN_STATE" "${pair#*:}" >&2; exit 2; }
+done
+
 curl --cacert "$STATE_DIR/caddy-root.crt" --resolve "${HOST_A}:${HOST_A_PORT}:127.0.0.1" \
   -fsS --max-time 10 "https://${HOST_A}:${HOST_A_PORT}/public" | grep -Fxq 'A_PUBLIC' || {
   echo 'HOST_A is not reachable with trusted HTTPS. Run setup step 0 again.' >&2

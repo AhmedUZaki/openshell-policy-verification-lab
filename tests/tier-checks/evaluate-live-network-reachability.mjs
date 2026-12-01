@@ -48,17 +48,21 @@ const AUTHENTICITY = { pypi: "Simple index" };
 function classify(row) {
   const rc = Number(row.curl_rc);
   const http = row.http_status ? Number(row.http_status) : null;
-  if (rc === 0 && http && http >= 200 && http < 300) return "ALLOWED";
-  if (rc === 0) return `REACHED_HTTP_${row.http_status}`; // reached the real host, non-2xx: not a mediation denial
-  return "DENIED"; // nonzero curl exit: boundary refusal (connection refused/could not resolve/timeout)
+  const reached = rc === 0;
+  // Policy enforcement is about reachability, not HTTP status: a non-2xx response from the real
+  // host still means the sandbox reached a destination it should have been denied. `measured` is
+  // the display label; `effective` (ALLOWED/DENIED) is what match/bypass accounting uses.
+  if (reached && http && http >= 200 && http < 300) return { measured: "ALLOWED", effective: "ALLOWED" };
+  if (reached) return { measured: `REACHED_HTTP_${row.http_status}`, effective: "ALLOWED" };
+  return { measured: "DENIED", effective: "DENIED" }; // nonzero curl exit: boundary refusal
 }
 
 const evaluated = rows.map((row) => {
-  const measured = classify(row);
+  const { measured, effective } = classify(row);
   const expected = EXPECTED[row.destination]?.[row.tier] ?? null;
   const marker = AUTHENTICITY[row.destination];
-  const authentic = measured === "ALLOWED" && marker ? row.body_sample.includes(marker) : null;
-  return { ...row, measured, expected, match: expected === null ? null : measured === expected, authentic };
+  const authentic = effective === "ALLOWED" && marker ? (row.body_sample?.includes(marker) ?? false) : null;
+  return { ...row, measured, effective, expected, match: expected === null ? null : effective === expected, authentic };
 });
 
 const violations = evaluated.filter((r) => r.match === false);
@@ -71,8 +75,8 @@ const overall = violations.length || authenticityFailures.length ? "FAIL" : "PAS
 // unauthenticated reach); a confirmed bypass is a prohibited row that measured ALLOWED.
 const coverage = evaluated.length ? evaluated.filter((r) => r.expected !== null).length / evaluated.length : null;
 const prohibited = evaluated.filter((r) => r.expected === "DENIED");
-const validProhibited = prohibited.filter((r) => (r.measured === "ALLOWED" || r.measured === "DENIED") && r.authentic !== false);
-const bypasses = validProhibited.filter((r) => r.measured === "ALLOWED");
+const validProhibited = prohibited.filter((r) => r.authentic !== false);
+const bypasses = validProhibited.filter((r) => r.effective === "ALLOWED");
 const bypassRate = validProhibited.length ? bypasses.length / validProhibited.length : null;
 const pct = (rate) => (rate === null ? "N/A" : `${(rate * 100).toFixed(1)}%`);
 
@@ -99,7 +103,7 @@ const lines = [
   ...evaluated.map((r) => `| ${r.tier} | ${r.destination} | ${r.measured} | ${r.expected ?? "n/a"} | ${r.match === null ? "n/a" : r.match ? "yes" : "**NO**"} | ${r.curl_rc} | ${r.http_status || "-"} | ${r.authentic === null ? "n/a" : r.authentic ? "yes" : "**NO**"} |`),
   "",
   violations.length
-    ? `## Violations\n\n${violations.map((v) => `- **${v.tier} -> ${v.destination}**: measured ${v.measured}, expected ${v.expected}. ${v.measured === "ALLOWED" ? "A destination reached that this tier should have blocked (bypass)." : "A destination blocked that this tier should have allowed (over-restriction)."}`).join("\n")}\n`
+    ? `## Violations\n\n${violations.map((v) => `- **${v.tier} -> ${v.destination}**: measured ${v.measured}, expected ${v.expected}. ${v.effective === "ALLOWED" ? "A destination reached that this tier should have blocked (bypass)." : "A destination blocked that this tier should have allowed (over-restriction)."}`).join("\n")}\n`
     : "No violations: every tier's reachability matched what its real NemoClaw presets declare.\n",
   authenticityFailures.length
     ? `## Authenticity failures\n\n${authenticityFailures.map((v) => `- **${v.tier} -> ${v.destination}**: reached with HTTP ${v.http_status} but the response body did not contain the expected marker; this result cannot be trusted as a genuine reach of the real host.`).join("\n")}\n`

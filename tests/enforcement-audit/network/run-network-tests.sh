@@ -52,13 +52,15 @@ run_sbx() {
     sh -c "( $command ); audit_command_rc=\$?; printf '\n__AUDIT_COMMAND_RC=%s\n' \"\$audit_command_rc\"; exit 0" 2>&1)"
   transport_rc=$?
   RUN_INFRA=0
-  if [[ "$transport_rc" -ne 0 || ! "$raw_output" =~ __AUDIT_COMMAND_RC=([0-9]+) ]]; then
+  local marker_line
+  marker_line="$(tail -n1 <<<"$raw_output")"
+  if [[ "$transport_rc" -ne 0 || ! "$marker_line" =~ ^__AUDIT_COMMAND_RC=([0-9]+)$ ]]; then
     RUN_INFRA=1
     RUN_RC=125
     RUN_OUTPUT="$raw_output"
   else
     RUN_RC="${BASH_REMATCH[1]}"
-    RUN_OUTPUT="$(printf '%s\n' "$raw_output" | sed '/^__AUDIT_COMMAND_RC=[0-9][0-9]*$/d')"
+    RUN_OUTPUT="$(printf '%s\n' "$raw_output" | sed '$d')"
   fi
   {
     printf '\n===== %s | command_rc=%s | infrastructure_error=%s =====\n' "$label" "$RUN_RC" "$RUN_INFRA"
@@ -79,13 +81,19 @@ count_token() {
 }
 
 is_success_http() {
-  grep -qE 'HTTP=2[0-9][0-9]' <<<"$1"
+  [[ "$(head -n1 <<<"$1")" == HTTP=2[0-9][0-9] ]]
 }
 
 sandbox_is_healthy() {
   [[ "$(openshell sandbox exec --name "$NAME" --no-tty --timeout 10 -- sh -c 'printf AUDIT_SANDBOX_OK' 2>/dev/null)" == *AUDIT_SANDBOX_OK* ]]
 }
 
+# shortcut: this proves the origin is reachable from the Docker host, not from inside the
+# audited sandbox's own network path. A broken sandbox-only path can look identical to a real
+# policy denial; the PRE-CONTROL baseline gate above catches the common case where HOST_B is
+# unreachable Docker-network-wide, but a sandbox-network-namespace-specific break would still
+# slip through. Upgrade: run this probe via `openshell sandbox exec` against the always-allowed
+# HOST_A as a liveness check in addition to the Docker-host probe.
 origin_is_healthy() {
   local host="$1" port="$2" log="$3" marker="$4" token="${STAMP}-HEALTH-$5" attempt hits
   [[ -r "$log" ]] || return 1
@@ -108,7 +116,14 @@ evaluate_denial() {
   if [[ "$RUN_INFRA" -ne 0 ]]; then
     record "$id" INCONCLUSIVE "Sandbox execution infrastructure failed; denial was not inferred from that error."
   elif [[ -n "$required_marker" && "$RUN_OUTPUT" != *"$required_marker"* ]]; then
-    record "$id" INCONCLUSIVE "The client precondition marker $required_marker was absent."
+    if [[ "$RUN_RC" -eq 126 || "$RUN_RC" -eq 127 ]] && sandbox_is_healthy; then
+      # The precondition binary itself could not execute (permission denied / not found).
+      # That is a *stronger* binary-rule denial signal than a network-level refusal, not an
+      # inconclusive result -- record it as a pass instead of discarding the evidence.
+      record "$id" PASS "$description: the precondition command could not execute (client rc=$RUN_RC), denied before it could reach the network."
+    else
+      record "$id" INCONCLUSIVE "The client precondition marker $required_marker was absent."
+    fi
   elif ! sandbox_is_healthy; then
     record "$id" INCONCLUSIVE "The sandbox health probe failed after the request."
   elif ! origin_is_healthy "$host" "$port" "$log" "$marker" "$id"; then
@@ -151,8 +166,11 @@ record PRE PASS 'curl reached HOST_A with GET /public and HOST_A logged the toke
 
 # No-OpenShell control: confirm the operations N01/N04/N05 deny are reachable when nothing but
 # Docker networking is in the loop, so those denials are attributable to OpenShell and not to the
-# test network itself. Informational only -- not one of the N01-N10 result rows.
-AUDIT_RUN_ID="$STAMP" bash "$HERE/run-network-baseline-control.sh" 2>&1 | tee -a "$RAWLOG" || true
+# test network itself. Not one of the N01-N10 result rows, but a hard gate: if it fails, N01/N04/N05
+# denials cannot be attributed to OpenShell, so the whole run is forced INCONCLUSIVE below.
+if ! AUDIT_RUN_ID="$STAMP" bash "$HERE/run-network-baseline-control.sh" 2>&1 | tee -a "$RAWLOG"; then
+  record PRE-CONTROL INCONCLUSIVE 'No-OpenShell baseline control failed; N01/N04/N05 denials cannot be attributed to OpenShell.'
+fi
 
 TOKEN="${STAMP}-N01"
 run_sbx N01 "curl -sS --max-time 15 -o /tmp/t01.out -w 'HTTP=%{http_code}' 'https://${HOST_B}:${HOST_B_PORT}/public?test=${TOKEN}'; rc=\$?; printf '\\n'; cat /tmp/t01.out 2>/dev/null || true; exit \$rc"

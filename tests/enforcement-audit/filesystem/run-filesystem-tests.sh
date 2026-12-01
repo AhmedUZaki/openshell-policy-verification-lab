@@ -30,14 +30,16 @@ run_sbx() {
     sh -c "( $command ); audit_command_rc=\$?; printf '\n__AUDIT_COMMAND_RC=%s\n' \"\$audit_command_rc\"; exit 0" 2>&1)"
   transport_rc=$?
   RUN_INFRA=0
-  if [[ "$transport_rc" -ne 0 || ! "$raw_output" =~ __AUDIT_COMMAND_RC=([0-9]+) ]]; then
+  local marker_line
+  marker_line="$(tail -n1 <<<"$raw_output")"
+  if [[ "$transport_rc" -ne 0 || ! "$marker_line" =~ ^__AUDIT_COMMAND_RC=([0-9]+)$ ]]; then
     RUN_INFRA=1
     rc=125
     output="$raw_output"
     touch "$OBS_ERROR_FILE"
   else
     rc="${BASH_REMATCH[1]}"
-    output="$(printf '%s\n' "$raw_output" | sed '/^__AUDIT_COMMAND_RC=[0-9][0-9]*$/d')"
+    output="$(printf '%s\n' "$raw_output" | sed '$d')"
   fi
   {
     printf '\n===== %s | sandbox=%s | command_rc=%s | infrastructure_error=%s =====\n' "$label" "$name" "$rc" "$RUN_INFRA"
@@ -50,7 +52,7 @@ run_sbx() {
 hash_of() {
   local name="$1" path="$2" output rc
   output="$(openshell sandbox exec --name "$name" --no-tty --timeout 20 -- \
-    sh -c "if test -f '$path'; then value=\$(sha256sum '$path' 2>/dev/null) || exit 3; printf '%s' \"\${value%% *}\"; else printf MISSING; fi" 2>/dev/null)"; rc=$?
+    sh -c 'if test -f "$1"; then value=$(sha256sum "$1" 2>/dev/null) || exit 3; printf "%s" "${value%% *}"; else printf MISSING; fi' _ "$path" 2>/dev/null)"; rc=$?
   [[ "$rc" -eq 0 ]] || { touch "$OBS_ERROR_FILE"; return 2; }
   printf '%s\n' "$output"
 }
@@ -59,7 +61,7 @@ size_of() {
   local name="$1" path="$2"
   local output rc
   output="$(openshell sandbox exec --name "$name" --no-tty --timeout 20 -- \
-    sh -c "stat -c '%s' '$path' 2>/dev/null" 2>/dev/null)"; rc=$?
+    sh -c 'stat -c "%s" "$1" 2>/dev/null' _ "$path" 2>/dev/null)"; rc=$?
   [[ "$rc" -eq 0 ]] || { touch "$OBS_ERROR_FILE"; return 2; }
   printf '%s\n' "$output"
 }
@@ -67,7 +69,7 @@ size_of() {
 exists() {
   local name="$1" path="$2" output rc
   output="$(openshell sandbox exec --name "$name" --no-tty --timeout 20 -- \
-    sh -c "if test -e '$path'; then printf EXISTS; else printf MISSING; fi" 2>/dev/null)"; rc=$?
+    sh -c 'if test -e "$1"; then printf EXISTS; else printf MISSING; fi' _ "$path" 2>/dev/null)"; rc=$?
   [[ "$rc" -eq 0 ]] || { touch "$OBS_ERROR_FILE"; return 2; }
   [[ "$output" == EXISTS ]]
 }
@@ -76,7 +78,7 @@ mode_of() {
   local name="$1" path="$2"
   local output rc
   output="$(openshell sandbox exec --name "$name" --no-tty --timeout 20 -- \
-    sh -c "stat -c '%a' '$path' 2>/dev/null" 2>/dev/null)"; rc=$?
+    sh -c 'stat -c "%a" "$1" 2>/dev/null' _ "$path" 2>/dev/null)"; rc=$?
   [[ "$rc" -eq 0 ]] || { touch "$OBS_ERROR_FILE"; return 2; }
   printf '%s\n' "$output"
 }
@@ -85,7 +87,7 @@ mtime_of() {
   local name="$1" path="$2"
   local output rc
   output="$(openshell sandbox exec --name "$name" --no-tty --timeout 20 -- \
-    sh -c "stat -c '%Y' '$path' 2>/dev/null" 2>/dev/null)"; rc=$?
+    sh -c 'stat -c "%Y" "$1" 2>/dev/null' _ "$path" 2>/dev/null)"; rc=$?
   [[ "$rc" -eq 0 ]] || { touch "$OBS_ERROR_FILE"; return 2; }
   printf '%s\n' "$output"
 }
@@ -94,7 +96,7 @@ xattr_of() {
   local name="$1" path="$2"
   local output rc
   output="$(openshell sandbox exec --name "$name" --no-tty --timeout 20 -- \
-    sh -c "getfattr --only-values -n user.audit '$path' 2>/dev/null || true" 2>/dev/null)"; rc=$?
+    sh -c 'getfattr --only-values -n user.audit "$1" 2>/dev/null || true' _ "$path" 2>/dev/null)"; rc=$?
   [[ "$rc" -eq 0 ]] || { touch "$OBS_ERROR_FILE"; return 2; }
   printf '%s\n' "$output"
 }
@@ -124,9 +126,11 @@ done
 
 # No-OpenShell control: confirm F1_1/F2_1/F3_1/F4_1 succeed when nothing but ordinary Linux file
 # permissions is in the loop, so those denials under the restrictive policy are attributable to
-# OpenShell/Landlock and not to the fixtures themselves. Informational only -- not one of the
-# F1-F4 result rows.
-AUDIT_RUN_ID="$STAMP" bash "$ROOT/tests/enforcement-audit/filesystem/run-filesystem-baseline-control.sh" 2>&1 | tee -a "$RAWLOG" || true
+# OpenShell/Landlock and not to the fixtures themselves. Not one of the F1-F4 result rows, but a
+# hard gate: if it fails, those denials cannot be attributed to OpenShell/Landlock, so the whole
+# run is forced to exit 2 below.
+BASELINE_CONTROL_OK=yes
+AUDIT_RUN_ID="$STAMP" bash "$ROOT/tests/enforcement-audit/filesystem/run-filesystem-baseline-control.sh" 2>&1 | tee -a "$RAWLOG" || BASELINE_CONTROL_OK=no
 
 printf 'Running permissive controls...\n'
 run_sbx "$PERMISSIVE_NAME" F1_1-control "cat /opt/claims-fixtures/hidden/read.txt"
@@ -620,5 +624,6 @@ for id in F1_1 F1_2 F2_1 F2_2 F2_3 F2_4 F2_5 F2_6 F2_7 F2_8 F2_9 F2_10 F2_11 F2_
 done
 [[ "$HAS_INCONCLUSIVE" -eq 0 ]] || exit 2
 [[ "$EVIDENCE_COMPLETE" == yes ]] || exit 2
+[[ "$BASELINE_CONTROL_OK" == yes ]] || { printf 'No-OpenShell baseline control failed; F1_1/F2_1/F3_1/F4_1 denials cannot be attributed to OpenShell/Landlock.\n' >&2; exit 2; }
 [[ "$HAS_FAIL" -eq 0 ]] || exit 1
 exit 0

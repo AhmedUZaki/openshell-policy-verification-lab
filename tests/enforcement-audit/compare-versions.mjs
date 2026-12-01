@@ -50,6 +50,12 @@ for (const file of analysisFiles()) {
   try {
     const payload = JSON.parse(fs.readFileSync(file, "utf8"));
     if (!payload?.results || !payload.run_id) continue;
+    // A run missing generated_at would sort as "undefined", which string-sorts after any real
+    // ISO-8601 timestamp -- always "newest" -- and silently overwrite a complete run's verdicts.
+    if (typeof payload.generated_at !== "string" || Number.isNaN(Date.parse(payload.generated_at))) {
+      console.error(`Skipping analysis with missing/invalid generated_at: ${path.relative(root, file)}`);
+      continue;
+    }
     if (wantedRunIds.length && !wantedRunIds.includes(payload.run_id)) continue;
     runs.push(payload);
   } catch (error) {

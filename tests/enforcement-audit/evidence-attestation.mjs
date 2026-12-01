@@ -33,6 +33,9 @@ export function initializeSigningKey(root = defaultRoot) {
     throw new Error(`Incomplete signing identity in ${keys.directory}; both private and public key files are required.`);
   }
   if (!privateExists) {
+    // `mode: 0o600` is honored on Linux/macOS (the supported audit targets); Node's fs does not
+    // map POSIX mode bits onto Windows NTFS ACLs, so on Windows this is cosmetic only -- the
+    // file is not actually restricted to the current user there.
     const pair = crypto.generateKeyPairSync("ed25519");
     fs.writeFileSync(keys.privateKey, pair.privateKey.export({ type: "pkcs8", format: "pem" }), { mode: 0o600 });
     fs.writeFileSync(keys.publicKey, pair.publicKey.export({ type: "spki", format: "pem" }), { mode: 0o644 });

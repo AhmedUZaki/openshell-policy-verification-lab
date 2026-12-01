@@ -24,8 +24,17 @@ export function parseTiers(text) {
       continue;
     }
     if (!current) continue;
-    const preset = line.match(/-\s*\{\s*name:\s*([\w-]+)\s*,\s*access:\s*([\w-]+)\s*\}/);
+    // Flow-mapping fields can appear in either order in valid YAML; match both.
+    const preset =
+      line.match(/-\s*\{\s*name:\s*([\w-]+)\s*,\s*access:\s*[\w-]+\s*\}/) ||
+      line.match(/-\s*\{\s*access:\s*[\w-]+\s*,\s*name:\s*([\w-]+)\s*\}/);
     if (preset) current.presets.push(preset[1]);
+    // Any other "- { ... }" flow mapping on this line is a preset entry this narrow parser
+    // failed to extract (unexpected field order/spacing) -- fail loudly instead of silently
+    // under-representing the tier's real preset list.
+    else if (/-\s*\{[^}]*\}/.test(line)) {
+      throw new Error(`parseTiers: unrecognized preset entry in tier "${current.name}": ${line.trim()}`);
+    }
   }
   return tiers;
 }
@@ -81,11 +90,13 @@ export function buildTierMap(presetNames) {
 
 // Return the verbatim "network_policies:" body (one YAML block per static preset,
 // concatenated) for a tier's presets, for composing into a full sandbox policy file.
-// Each vendored preset's top-level network_policies key is unique by construction
-// (npm_yarn, pypi, huggingface, brave, brew/brew-balanced, weather, public_reference,
-// atlassian, outlook_graph), so verbatim concatenation needs no renaming.
+// Each vendored preset's top-level network_policies key is expected to be unique across the
+// presets being composed; a duplicate would make the generated YAML parse with only the last
+// occurrence surviving (silently dropping or widening an earlier preset's rules), so this is
+// checked explicitly rather than trusted by convention.
 export function networkPoliciesBlock(presetNames) {
   const parts = [];
+  const seenKeys = new Map();
   for (const name of presetNames) {
     if (DYNAMIC_PRESETS.has(name)) continue;
     const text = fs.readFileSync(path.join(presetsDir, `${name}.yaml`), "utf8");
@@ -93,6 +104,13 @@ export function networkPoliciesBlock(presetNames) {
     const start = text.indexOf(marker);
     if (start === -1) throw new Error(`${name}.yaml has no network_policies: block`);
     const body = text.slice(start + marker.length).replace(/\n$/, "");
+    const keyMatch = body.match(/^\s{2}(\S+):/m);
+    if (!keyMatch) throw new Error(`${name}.yaml's network_policies: block has no recognizable top-level key`);
+    const key = keyMatch[1];
+    if (seenKeys.has(key)) {
+      throw new Error(`Duplicate network_policies key "${key}" in ${name}.yaml and ${seenKeys.get(key)}.yaml; composing both would silently drop one`);
+    }
+    seenKeys.set(key, name);
     parts.push(body);
   }
   return parts.join("\n");

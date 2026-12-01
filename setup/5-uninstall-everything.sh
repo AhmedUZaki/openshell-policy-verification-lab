@@ -53,9 +53,19 @@ remove_item() {
     1)
       if ! have docker || ! docker info >/dev/null 2>&1; then log "Docker is not reachable; skipped (start Docker and run this item again)."; return; fi
       local ids imgs vols
-      ids="$(docker ps -a --format '{{.ID}} {{.Names}} {{.Image}}' | grep -Ei 'nemoclaw|openshell' | awk '{print $1}')"
-      imgs="$(docker images --format '{{.ID}} {{.Repository}}:{{.Tag}}' | grep -Ei 'nemoclaw|openshell' | awk '{print $1}' | sort -u)"
+      local id_rows img_rows
+      id_rows="$(docker ps -a --format '{{.ID}} {{.Names}} {{.Image}}' | grep -Ei 'nemoclaw|openshell')"
+      img_rows="$(docker images --format '{{.ID}} {{.Repository}}:{{.Tag}}' | grep -Ei 'nemoclaw|openshell')"
+      ids="$(awk '{print $1}' <<<"$id_rows")"
+      imgs="$(awk '{print $1}' <<<"$img_rows" | sort -u)"
       vols="$(docker volume ls --format '{{.Name}}' | grep -Ei 'nemoclaw|openshell')"
+      # The match above is a free-text substring on name/image/volume, not scoped to this
+      # project's own naming -- print exactly what matched before deleting it, so an
+      # unrelated container/image/volume that happens to contain "nemoclaw"/"openshell" in
+      # its own name is visible here instead of being force-removed silently.
+      if [[ -n "$id_rows" ]]; then log "Containers matched:"; while IFS= read -r row; do log "  $row"; done <<<"$id_rows"; fi
+      if [[ -n "$img_rows" ]]; then log "Images matched:"; while IFS= read -r row; do log "  $row"; done <<<"$img_rows"; fi
+      if [[ -n "$vols" ]]; then log "Volumes matched:"; while IFS= read -r row; do log "  $row"; done <<<"$vols"; fi
       if [[ -n "$ids"  ]]; then run docker rm -f $ids;          else log "No matching containers."; fi
       if [[ -n "$imgs" ]]; then run docker rmi -f $imgs;        else log "No matching images."; fi
       if [[ -n "$vols" ]]; then run docker volume rm -f $vols;  else log "No matching volumes."; fi

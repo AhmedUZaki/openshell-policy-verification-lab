@@ -18,6 +18,7 @@ try {
         ["Coverage", "36 / 36 (100.0%)"],
         ["Count", 36],
         [longSentence],
+        ["XmlChars", "a<b>c&d\"e'f\x07\x1Bg"],
       ],
     },
     { name: "Has:Bad/Chars*", rows: [["x"]] },
@@ -60,13 +61,15 @@ try {
         "a cell longer than the paragraph threshold must get the wrap-text style",
       );
       assert.ok(!xml.includes('<c r="A2" s="2"'), "an ordinary short cell must not get the wrap-text style");
+      assert.ok(xml.includes("a&lt;b&gt;c&amp;d&quot;e&apos;fg"), "XML-reserved characters must be escaped and illegal control characters stripped");
+      assert.ok(!/[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(xml), "sheet1 must contain no XML-illegal control characters");
     }
     offset = dataStart + compSize;
   }
   assert.ok(names.includes("xl/workbook.xml") && names.includes("xl/styles.xml"), "required parts must be present");
   assert.equal(offset, centralDirOffset, "local entries must end exactly where the central directory starts");
 
-  console.log("write-xlsx self-test: PASS (12 checks)");
+  console.log("write-xlsx self-test: PASS (14 checks)");
 } finally {
   fs.rmSync(file, { force: true });
 }

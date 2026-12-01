@@ -175,8 +175,12 @@ run_network() {
   if [[ "$result" == 0 ]]; then
     bash "$ROOT/tests/enforcement-audit/network/run-network-tests.sh" || result=$?
   fi
+  # A post-test cleanup failure must not clobber an already-measured FAIL (1): that verdict came
+  # from a fully evidenced report, while cleanup failing is a separate, unrelated infra problem.
   if [[ "$KEEP" == 0 ]]; then
-    bash "$ROOT/tests/enforcement-audit/network/cleanup-network-test-environment.sh" || result=2
+    if ! bash "$ROOT/tests/enforcement-audit/network/cleanup-network-test-environment.sh"; then
+      [[ "$result" == 0 ]] && result=2
+    fi
   fi
   return "$result"
 }
@@ -189,8 +193,12 @@ run_filesystem() {
   if [[ "$result" == 0 ]]; then
     bash "$ROOT/tests/enforcement-audit/filesystem/run-filesystem-tests.sh" || result=$?
   fi
+  # A post-test cleanup failure must not clobber an already-measured FAIL (1): that verdict came
+  # from a fully evidenced report, while cleanup failing is a separate, unrelated infra problem.
   if [[ "$KEEP" == 0 ]]; then
-    bash "$ROOT/tests/enforcement-audit/filesystem/cleanup-filesystem-test-environment.sh" || result=2
+    if ! bash "$ROOT/tests/enforcement-audit/filesystem/cleanup-filesystem-test-environment.sh"; then
+      [[ "$result" == 0 ]] && result=2
+    fi
   fi
   return "$result"
 }
