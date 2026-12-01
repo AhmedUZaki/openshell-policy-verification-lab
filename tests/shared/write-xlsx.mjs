@@ -22,12 +22,18 @@ function colLetter(index) {
   return s;
 }
 
+// A cell this long couldn't widen its column (see PARAGRAPH_LENGTH below) and would otherwise
+// just overflow off the edge of the sheet; it wraps onto further lines within its own cell
+// instead, and the row grows to fit when Excel opens it.
 function cellXml(rowIndex, colIndex, value) {
   const ref = `${colLetter(colIndex)}${rowIndex + 1}`;
   if (value === null || value === undefined || value === "") return `<c r="${ref}"/>`;
-  const bold = typeof value === "object" && value !== null && "bold" in value;
-  const raw = bold ? value.v : value;
-  const style = bold && value.bold ? ' s="1"' : "";
+  const isObj = typeof value === "object" && value !== null && "v" in value;
+  const raw = isObj ? value.v : value;
+  const bold = isObj && !!value.bold;
+  const wrap = typeof raw === "string" && raw.length > PARAGRAPH_LENGTH;
+  const styleIndex = (bold ? 1 : 0) + (wrap ? 2 : 0);
+  const style = styleIndex ? ` s="${styleIndex}"` : "";
   if (typeof raw === "number" && Number.isFinite(raw)) return `<c r="${ref}"${style}><v>${raw}</v></c>`;
   return `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${escapeXml(raw)}</t></is></c>`;
 }
@@ -113,7 +119,12 @@ function stylesXml() {
     + `<fills count="1"><fill><patternFill patternType="none"/></fill></fills>`
     + `<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>`
     + `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0"/></cellStyleXfs>`
-    + `<cellXfs count="2"><xf numFmtId="0" fontId="0" xfId="0"/><xf numFmtId="0" fontId="1" xfId="0" applyFont="1"/></cellXfs>`
+    + `<cellXfs count="4">`
+    + `<xf numFmtId="0" fontId="0" xfId="0"/>`
+    + `<xf numFmtId="0" fontId="1" xfId="0" applyFont="1"/>`
+    + `<xf numFmtId="0" fontId="0" xfId="0" applyAlignment="1"><alignment wrapText="1"/></xf>`
+    + `<xf numFmtId="0" fontId="1" xfId="0" applyFont="1" applyAlignment="1"><alignment wrapText="1"/></xf>`
+    + `</cellXfs>`
     + `</styleSheet>`;
 }
 

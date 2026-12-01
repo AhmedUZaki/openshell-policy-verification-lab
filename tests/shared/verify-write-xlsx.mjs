@@ -54,13 +54,19 @@ try {
       // the column -- it is excluded from the width calculation, not truncated or rejected.
       assert.ok(xml.includes('<col min="1" max="1" width="10" customWidth="1"/>'), "a long sentence must not widen column A past its ordinary cells");
       assert.ok(xml.includes('<col min="2" max="2" width="18" customWidth="1"/>'), "column B must be sized to its longest cell");
+      // The long sentence cell must carry the wrap style (s="2"); an ordinary short cell must not.
+      assert.ok(
+        new RegExp(`<c r="A4" s="2" t="inlineStr"><is><t xml:space="preserve">${longSentence.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/&/g, "&amp;")}`).test(xml),
+        "a cell longer than the paragraph threshold must get the wrap-text style",
+      );
+      assert.ok(!xml.includes('<c r="A2" s="2"'), "an ordinary short cell must not get the wrap-text style");
     }
     offset = dataStart + compSize;
   }
   assert.ok(names.includes("xl/workbook.xml") && names.includes("xl/styles.xml"), "required parts must be present");
   assert.equal(offset, centralDirOffset, "local entries must end exactly where the central directory starts");
 
-  console.log("write-xlsx self-test: PASS (10 checks)");
+  console.log("write-xlsx self-test: PASS (12 checks)");
 } finally {
   fs.rmSync(file, { force: true });
 }
