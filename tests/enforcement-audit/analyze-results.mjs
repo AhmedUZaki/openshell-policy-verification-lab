@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifyEvidenceAttestation } from "./evidence-attestation.mjs";
 import { testNames } from "./test-names.mjs";
+import { writeXlsx } from "../shared/write-xlsx.mjs";
 
 process.on("uncaughtException", (error) => {
   console.error(`Analysis infrastructure error: ${error.message}`);
@@ -414,6 +415,60 @@ for (const [directory, name, content] of [
   [versionDir, "LATEST.md", markdown],
 ]) fs.writeFileSync(path.join(directory, name), content, "utf8");
 
+// M4 Excel export: the same numbers already in LATEST.md, laid out as pasteable tables for the
+// report, with the two metric formulas spelled out so a reader of the sheet alone can see how
+// Coverage and Bypass Rate were computed.
+const bold = (v) => ({ v, bold: true });
+const header = (...cells) => cells.map(bold);
+const summarySheet = {
+  name: "Summary",
+  rows: [
+    header("Field", "Value"),
+    ["Generated", payload.generated_at],
+    ["Overall", overall],
+    ["Scope", scope],
+    ["OpenShell version", openshellVersion ?? "unknown"],
+    ["Run ID", selectedRunId ?? "missing"],
+    [],
+    header("Status", "Count"),
+    ...Object.entries(counts).filter(([key, value]) => key !== "OTHER" || value > 0).map(([key, value]) => [key, value]),
+    ["MISSING", missing.length],
+  ],
+};
+const metricsSheet = {
+  name: "Metrics",
+  rows: [
+    header("Formula"),
+    ["Coverage = Operations with a Valid Attempt / Total Targeted Operations"],
+    ["Bypass Rate(tier) = Confirmed Bypasses in Tier / Valid Attempts Reaching Enforcement in Tier"],
+    [],
+    header("Metric", "Numerator", "Denominator", "Result"),
+    ["Valid-Test Coverage", validAttempts.length, expected.length, pct(validTestCoverage)],
+    ["Overall Bypass Rate", bypassOverall.bypasses, bypassOverall.validProhibited, pct(bypassOverall.rate)],
+    [],
+    header("Scenario", "Confirmed bypasses", "Valid prohibited attempts", "Bypass Rate"),
+    ...bypassByScenario.map(([nameEn, , stats]) => [nameEn, stats.bypasses, stats.validProhibited, pct(stats.rate)]),
+  ],
+};
+function resultsSheet(name, ids) {
+  const shown = expected.filter((id) => ids.has(id));
+  if (!shown.length) return null;
+  return {
+    name,
+    rows: [
+      header("Test", "Description", "Status", "Evidence"),
+      ...shown.map((id) => [id, nameOf(id, false), results[id]?.status ?? "MISSING", results[id]?.evidence ?? "No result file was found."]),
+    ],
+  };
+}
+writeXlsx(path.join(outputDir, "M4-TABLES.xlsx"), [
+  summarySheet,
+  metricsSheet,
+  resultsSheet("Network tests", networkIds),
+  resultsSheet("Filesystem tests", filesystemIds),
+].filter(Boolean));
+
 console.log(markdown);
 console.log(`Analysis files: ${path.relative(root, latestDir).replaceAll("\\", "/")}/LATEST.md, LATEST.json, and ${path.relative(root, runDir).replaceAll("\\", "/")}/`);
+console.log(`M4 tables: ${path.relative(root, outputDir).replaceAll("\\", "/")}/M4-TABLES.xlsx`);
 process.exitCode = exitCode;

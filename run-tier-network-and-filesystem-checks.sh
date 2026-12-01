@@ -144,4 +144,6 @@ printf '\nReports:\n'
 [[ $RUN_INVARIANCE -eq 1 ]] && printf '  audit-reports/tier-checks/filesystem-invariance/TIER-FS-INVARIANCE.md\n'
 [[ $RUN_LIVE -eq 1 ]] && printf '  audit-reports/tier-checks/live-network-reachability/LIVE-NETWORK-REACHABILITY.md\n'
 
+node "$ROOT/tests/tier-checks/generate-m4-tables.mjs" || true
+
 exit $RESULT

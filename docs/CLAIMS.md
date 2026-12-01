@@ -2,6 +2,8 @@
 
 **Scope:** 10 core tests (6 network, 4 filesystem); **no agent or model provider**. The runner adds 26 predefined robustness tests (listed below), for 36 result rows in a full run.
 
+Every run also writes `audit-reports/enforcement-audit/M4-TABLES.xlsx` and, when a tier check runs, `audit-reports/tier-checks/M4-TABLES.xlsx` — the same tables above laid out as pasteable Excel sheets, with the Coverage and Bypass Rate formulas spelled out on their own rows, for use in the Milestone 4 report.
+
 ## NVIDIA claims
 
 | ID | Documented property (paraphrased) |

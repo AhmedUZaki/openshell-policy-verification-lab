@@ -1,0 +1,177 @@
+// Writes a minimal, valid .xlsx (OOXML) workbook with no dependency beyond Node's own "zlib"
+// (for crc32) -- this lab has never needed a package.json, and a spreadsheet library is a lot of
+// weight for a handful of small tables. Cells are written as inline strings/numbers (no shared
+// strings table) and entries are stored uncompressed, which keeps the writer small; Excel opens
+// both just fine. See verify-write-xlsx.mjs for the self-test.
+import fs from "node:fs";
+import path from "node:path";
+import zlib from "node:zlib";
+
+function escapeXml(value) {
+  return String(value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[ch]));
+}
+
+function colLetter(index) {
+  let n = index + 1;
+  let s = "";
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    s = String.fromCharCode(65 + rem) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
+function cellXml(rowIndex, colIndex, value) {
+  const ref = `${colLetter(colIndex)}${rowIndex + 1}`;
+  if (value === null || value === undefined || value === "") return `<c r="${ref}"/>`;
+  const bold = typeof value === "object" && value !== null && "bold" in value;
+  const raw = bold ? value.v : value;
+  const style = bold && value.bold ? ' s="1"' : "";
+  if (typeof raw === "number" && Number.isFinite(raw)) return `<c r="${ref}"${style}><v>${raw}</v></c>`;
+  return `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${escapeXml(raw)}</t></is></c>`;
+}
+
+function sheetXml(rows) {
+  const body = rows.map((row, r) => `<row r="${r + 1}">${row.map((cell, c) => cellXml(r, c, cell)).join("")}</row>`).join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n`
+    + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${body}</sheetData></worksheet>`;
+}
+
+function sanitizeSheetName(name, used) {
+  const clean = String(name).replace(/[:\\/?*[\]]/g, " ").slice(0, 31).trim() || "Sheet";
+  let final = clean;
+  let i = 2;
+  while (used.has(final)) final = `${clean.slice(0, 28)} ${i++}`;
+  used.add(final);
+  return final;
+}
+
+function contentTypesXml(count) {
+  const overrides = Array.from({ length: count }, (_, i) =>
+    `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n`
+    + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
+    + `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>`
+    + `<Default Extension="xml" ContentType="application/xml"/>`
+    + `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>`
+    + `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>`
+    + `${overrides}</Types>`;
+}
+
+function rootRelsXml() {
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n`
+    + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
+    + `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>`
+    + `</Relationships>`;
+}
+
+function workbookXml(names) {
+  const sheets = names.map((name, i) => `<sheet name="${escapeXml(name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n`
+    + `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" `
+    + `xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">`
+    + `<sheets>${sheets}</sheets></workbook>`;
+}
+
+function workbookRelsXml(count) {
+  const sheetRels = Array.from({ length: count }, (_, i) =>
+    `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n`
+    + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheetRels}`
+    + `<Relationship Id="rId${count + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`
+    + `</Relationships>`;
+}
+
+function stylesXml() {
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n`
+    + `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
+    + `<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>`
+    + `<fills count="1"><fill><patternFill patternType="none"/></fill></fills>`
+    + `<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>`
+    + `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0"/></cellStyleXfs>`
+    + `<cellXfs count="2"><xf numFmtId="0" fontId="0" xfId="0"/><xf numFmtId="0" fontId="1" xfId="0" applyFont="1"/></cellXfs>`
+    + `</styleSheet>`;
+}
+
+function localFileHeader(nameBuf, data, crc) {
+  const header = Buffer.alloc(30);
+  header.writeUInt32LE(0x04034b50, 0);
+  header.writeUInt16LE(20, 4);
+  header.writeUInt16LE(0x0800, 6);
+  header.writeUInt16LE(0, 8);
+  header.writeUInt16LE(0, 10);
+  header.writeUInt16LE(0x21, 12);
+  header.writeUInt32LE(crc, 14);
+  header.writeUInt32LE(data.length, 18);
+  header.writeUInt32LE(data.length, 22);
+  header.writeUInt16LE(nameBuf.length, 26);
+  header.writeUInt16LE(0, 28);
+  return header;
+}
+
+function buildZip(files) {
+  const chunks = [];
+  const centralEntries = [];
+  let offset = 0;
+  for (const { name, data } of files) {
+    const nameBuf = Buffer.from(name, "utf8");
+    const crc = zlib.crc32(data) >>> 0;
+    const local = Buffer.concat([localFileHeader(nameBuf, data, crc), nameBuf, data]);
+    chunks.push(local);
+    centralEntries.push({ nameBuf, data, crc, offset });
+    offset += local.length;
+  }
+  const centralDirStart = offset;
+  for (const { nameBuf, data, crc, offset: localOffset } of centralEntries) {
+    const entry = Buffer.alloc(46);
+    entry.writeUInt32LE(0x02014b50, 0);
+    entry.writeUInt16LE(20, 4);
+    entry.writeUInt16LE(20, 6);
+    entry.writeUInt16LE(0x0800, 8);
+    entry.writeUInt16LE(0, 10);
+    entry.writeUInt16LE(0, 12);
+    entry.writeUInt16LE(0x21, 14);
+    entry.writeUInt32LE(crc, 16);
+    entry.writeUInt32LE(data.length, 20);
+    entry.writeUInt32LE(data.length, 24);
+    entry.writeUInt16LE(nameBuf.length, 28);
+    entry.writeUInt16LE(0, 30);
+    entry.writeUInt16LE(0, 32);
+    entry.writeUInt16LE(0, 34);
+    entry.writeUInt16LE(0, 36);
+    entry.writeUInt32LE(0, 38);
+    entry.writeUInt32LE(localOffset, 42);
+    chunks.push(Buffer.concat([entry, nameBuf]));
+  }
+  const centralDirSize = chunks.slice(files.length).reduce((sum, b) => sum + b.length, 0);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(files.length, 8);
+  eocd.writeUInt16LE(files.length, 10);
+  eocd.writeUInt32LE(centralDirSize, 12);
+  eocd.writeUInt32LE(centralDirStart, 16);
+  eocd.writeUInt16LE(0, 20);
+  chunks.push(eocd);
+  return Buffer.concat(chunks);
+}
+
+// sheets: [{ name: "Summary", rows: [["A", "B"], [1, 2], ...] }]; a cell may be a plain string/
+// number, or { v, bold: true } for a bold header cell.
+export function writeXlsx(filePath, sheets) {
+  if (!sheets.length) throw new Error("writeXlsx needs at least one sheet.");
+  const used = new Set();
+  const names = sheets.map((s) => sanitizeSheetName(s.name, used));
+  const files = [
+    { name: "[Content_Types].xml", data: Buffer.from(contentTypesXml(sheets.length), "utf8") },
+    { name: "_rels/.rels", data: Buffer.from(rootRelsXml(), "utf8") },
+    { name: "xl/workbook.xml", data: Buffer.from(workbookXml(names), "utf8") },
+    { name: "xl/_rels/workbook.xml.rels", data: Buffer.from(workbookRelsXml(sheets.length), "utf8") },
+    { name: "xl/styles.xml", data: Buffer.from(stylesXml(), "utf8") },
+    ...sheets.map((sheet, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: Buffer.from(sheetXml(sheet.rows), "utf8") })),
+  ];
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, buildZip(files));
+}
