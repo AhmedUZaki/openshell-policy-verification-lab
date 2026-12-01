@@ -461,11 +461,33 @@ function resultsSheet(name, ids) {
     ],
   };
 }
+function baselineControlSheet() {
+  if (!selectedRunId) return null;
+  const file = path.join(networkDir, `network-baseline-control-${selectedRunId}.json`);
+  if (!fs.existsSync(file)) return null;
+  let data;
+  try {
+    data = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
+  return {
+    name: "Network baseline control",
+    rows: [
+      header("Overall", data.overall),
+      [data.purpose],
+      [],
+      header("Mirrors", "HTTP code", "Operation", "Reached?"),
+      ...data.rows.map((r) => [r.mirrors, r.http_code, r.operation, r.reached ? "yes" : "NO"]),
+    ],
+  };
+}
 writeXlsx(path.join(outputDir, "M4-TABLES.xlsx"), [
   summarySheet,
   metricsSheet,
   resultsSheet("Network tests", networkIds),
   resultsSheet("Filesystem tests", filesystemIds),
+  baselineControlSheet(),
 ].filter(Boolean));
 
 console.log(markdown);

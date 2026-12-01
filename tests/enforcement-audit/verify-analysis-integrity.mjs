@@ -23,6 +23,8 @@ const sourceCompare = path.join(path.dirname(fileURLToPath(import.meta.url)), "c
 const compareScript = path.join(testsDir, "compare-versions.mjs");
 const sourceNames = path.join(path.dirname(fileURLToPath(import.meta.url)), "test-names.mjs");
 const namesModule = path.join(testsDir, "test-names.mjs");
+const sourceWriteXlsx = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "shared", "write-xlsx.mjs");
+const writeXlsxModule = path.join(projectRoot, "tests", "shared", "write-xlsx.mjs");
 
 const networkIds = ["N01", "N02", "N03", "N04", "N05", "N06", "N07", "N08", "N09", "N10"];
 const filesystemIds = [
@@ -116,6 +118,8 @@ try {
   fs.copyFileSync(sourceArchive, archiveScript);
   fs.copyFileSync(sourceCompare, compareScript);
   fs.copyFileSync(sourceNames, namesModule);
+  fs.mkdirSync(path.dirname(writeXlsxModule), { recursive: true });
+  fs.copyFileSync(sourceWriteXlsx, writeXlsxModule);
   expectExit(runAttestationCli(["init"]), 0, "signing-key initialization");
 
   check("complete evidence produces PASS", () => {

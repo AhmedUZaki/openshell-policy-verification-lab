@@ -21,6 +21,7 @@ PROBE_IMAGE="python:3.12-alpine"
 STAMP="${AUDIT_RUN_ID:-$(date +%Y%m%d-%H%M%S)}"
 [[ "$STAMP" =~ ^[A-Za-z0-9._-]+$ ]] || { echo 'The audit run ID contains unsafe characters.' >&2; exit 2; }
 REPORT="$RESULTS_DIR/network-baseline-control-$STAMP.md"
+REPORT_JSON="$RESULTS_DIR/network-baseline-control-$STAMP.json"
 
 command -v docker >/dev/null 2>&1 || { echo 'Docker is not installed.' >&2; exit 2; }
 [[ -f "$CACERT" ]] || { echo 'Run setup-local-test-servers.sh first.' >&2; exit 2; }
@@ -85,6 +86,25 @@ done
     echo '**At least one request did not reach the origin without OpenShell in the loop.** The corresponding N01/N04/N05 denial cannot be attributed to OpenShell alone until this is resolved.'
   fi
 } >"$REPORT"
+
+GENERATED_AT="$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" \
+OVERALL="$OVERALL" \
+HOST_B_CODE="$HOST_B_CODE" METHOD_CODE="$METHOD_CODE" PATH_CODE="$PATH_CODE" \
+node -e '
+const fs = require("node:fs");
+const row = (mirrors, code, operation) => ({ mirrors, http_code: code, operation, reached: code === "200" });
+const payload = {
+  generated_at: process.env.GENERATED_AT,
+  overall: process.env.OVERALL,
+  purpose: "Confirm the operations N01, N04, and N05 deny under OpenShell are reachable when nothing but Docker networking stands between the client and the origin, so a denial in the main suite is attributable to OpenShell and not to the test network itself.",
+  rows: [
+    row("HOST_B reachability", process.env.HOST_B_CODE, "N01 (destination not allowed)"),
+    row("POST method", process.env.METHOD_CODE, "N04 (HTTP method)"),
+    row("/private path", process.env.PATH_CODE, "N05 (URL path)"),
+  ],
+};
+fs.writeFileSync(process.argv[1], JSON.stringify(payload, null, 2) + "\n");
+' "$REPORT_JSON"
 
 cat "$REPORT"
 printf 'Report: %s\n' "${REPORT#"$ROOT/"}"

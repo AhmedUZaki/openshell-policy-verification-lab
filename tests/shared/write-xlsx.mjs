@@ -32,10 +32,30 @@ function cellXml(rowIndex, colIndex, value) {
   return `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${escapeXml(raw)}</t></is></c>`;
 }
 
+// One width per column, sized to its longest cell's text so a column is never narrower than
+// what it holds (Excel's own "AutoFit Column Width", computed once at write time since the
+// OOXML format has no "fit to content" flag).
+function columnWidths(rows) {
+  const widths = [];
+  for (const row of rows) {
+    row.forEach((cell, c) => {
+      const raw = cell !== null && typeof cell === "object" && "v" in cell ? cell.v : cell;
+      const len = raw === null || raw === undefined ? 0 : String(raw).length;
+      widths[c] = Math.max(widths[c] ?? 0, len);
+    });
+  }
+  return widths.map((len) => Math.min(Math.max(len + 2, 8), 255)); // 255 is Excel's own column-width ceiling
+}
+
+function colsXml(widths) {
+  if (!widths.length) return "";
+  return `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>`;
+}
+
 function sheetXml(rows) {
   const body = rows.map((row, r) => `<row r="${r + 1}">${row.map((cell, c) => cellXml(r, c, cell)).join("")}</row>`).join("");
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n`
-    + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${body}</sheetData></worksheet>`;
+    + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${colsXml(columnWidths(rows))}<sheetData>${body}</sheetData></worksheet>`;
 }
 
 function sanitizeSheetName(name, used) {
