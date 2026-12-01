@@ -119,9 +119,12 @@ audit-reports/enforcement-audit/latest/LATEST.json
 audit-reports/enforcement-audit/run-history/<run-id>/   (analysis.md, analysis.json for that run)
 audit-reports/enforcement-audit/latest-by-version/<openshell-version>/LATEST.*   (latest report of each OpenShell version)
 audit-reports/enforcement-audit/latest/COMPARISON.md, COMPARISON.json   (written when two or more versions were run)
+audit-reports/enforcement-audit/M4-TABLES.xlsx   (the same tables as pasteable Excel sheets; always reflects only the most recently completed run's scope, so run --all last if you want every sheet)
 ```
 
 Each report starts with a status summary and a "Needs attention" list, then separate Network and Filesystem tables with a short description for every test.
+
+Each domain also has a no-OpenShell baseline control (`tests/enforcement-audit/network/run-network-baseline-control.sh`, `tests/enforcement-audit/filesystem/run-filesystem-baseline-control.sh`): the same operations the restrictive suite denies, repeated with no OpenShell sandbox, gateway, or policy involved at all, confirming they would otherwise succeed. Both run automatically as part of the scope they belong to and write their own report; the analyzer does not read them as result rows, but `analyze-results.mjs` adds their results as extra sheets in `M4-TABLES.xlsx`.
 
 At the start of every new run, `tests/enforcement-audit/archive-previous-results.mjs` moves all earlier results (raw evidence, signed manifests, and reports) to `archived-results/<previous-run-id>/` (ignored by Git) so the active folders contain only the current run. Nothing is deleted.
 

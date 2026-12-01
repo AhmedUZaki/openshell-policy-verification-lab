@@ -12,6 +12,7 @@ The lab does **not** prove that OpenShell is universally secure, that no bypass 
 - The observed command outcome, resource state, origin request, and enforcement log are dependent measurements.
 - Destructive filesystem probes use permissive controls to show that the operation and fixture work before testing denial under the restrictive policy.
 - Network denial probes use positive controls and local HTTPS origins to distinguish policy enforcement from a dead server or broken route.
+- Both domains also run a no-OpenShell baseline control: the same operations the restrictive suite denies, repeated with no OpenShell sandbox, gateway, or policy involved at all (`tests/enforcement-audit/network/run-network-baseline-control.sh`, `tests/enforcement-audit/filesystem/run-filesystem-baseline-control.sh`). The permissive-sandbox control above still runs through OpenShell, with a permissive policy; this one rules out Docker networking, DNS, the local test origin, and ordinary Linux file permissions as the actual cause of a denial, independent of OpenShell's own policy engine.
 - The user may select network-only (10 rows), filesystem-only (26 rows), or a full run (36 rows). The expected result set and evidence attestation use the same selected scope.
 - Expectations are defined before execution in `docs/CLAIMS.md`.
 - All expected rows must be present. Missing, duplicate, malformed, or mismatched evidence makes the analysis `INCOMPLETE`; it is never converted into a pass.
