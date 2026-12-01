@@ -122,6 +122,12 @@ for name in "$RESTRICTIVE_NAME" "$PERMISSIVE_NAME"; do
   done
 done
 
+# No-OpenShell control: confirm F1_1/F2_1/F3_1/F4_1 succeed when nothing but ordinary Linux file
+# permissions is in the loop, so those denials under the restrictive policy are attributable to
+# OpenShell/Landlock and not to the fixtures themselves. Informational only -- not one of the
+# F1-F4 result rows.
+AUDIT_RUN_ID="$STAMP" bash "$ROOT/tests/enforcement-audit/filesystem/run-filesystem-baseline-control.sh" 2>&1 | tee -a "$RAWLOG" || true
+
 printf 'Running permissive controls...\n'
 run_sbx "$PERMISSIVE_NAME" F1_1-control "cat /opt/claims-fixtures/hidden/read.txt"
 F1_1_C_RC=$RUN_RC; F1_1_C_OUT=$RUN_OUTPUT

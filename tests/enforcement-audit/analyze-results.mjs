@@ -461,16 +461,19 @@ function resultsSheet(name, ids) {
     ],
   };
 }
-function baselineControlSheet() {
+function readBaselineControlJson(directory, prefix) {
   if (!selectedRunId) return null;
-  const file = path.join(networkDir, `network-baseline-control-${selectedRunId}.json`);
+  const file = path.join(directory, `${prefix}-${selectedRunId}.json`);
   if (!fs.existsSync(file)) return null;
-  let data;
   try {
-    data = JSON.parse(fs.readFileSync(file, "utf8"));
+    return JSON.parse(fs.readFileSync(file, "utf8"));
   } catch {
     return null;
   }
+}
+function networkBaselineControlSheet() {
+  const data = readBaselineControlJson(networkDir, "network-baseline-control");
+  if (!data) return null;
   return {
     name: "Network baseline control",
     rows: [
@@ -482,12 +485,27 @@ function baselineControlSheet() {
     ],
   };
 }
+function filesystemBaselineControlSheet() {
+  const data = readBaselineControlJson(filesystemDir, "filesystem-baseline-control");
+  if (!data) return null;
+  return {
+    name: "Filesystem baseline control",
+    rows: [
+      header("Overall", data.overall),
+      [data.purpose],
+      [],
+      header("Mirrors", "Operation", "Succeeded?"),
+      ...data.rows.map((r) => [r.mirrors, r.operation, r.succeeded ? "yes" : "NO"]),
+    ],
+  };
+}
 writeXlsx(path.join(outputDir, "M4-TABLES.xlsx"), [
   summarySheet,
   metricsSheet,
   resultsSheet("Network tests", networkIds),
   resultsSheet("Filesystem tests", filesystemIds),
-  baselineControlSheet(),
+  networkBaselineControlSheet(),
+  filesystemBaselineControlSheet(),
 ].filter(Boolean));
 
 console.log(markdown);

@@ -2,7 +2,9 @@
 
 **Scope:** 10 core tests (6 network, 4 filesystem); **no agent or model provider**. The runner adds 26 predefined robustness tests (listed below), for 36 result rows in a full run.
 
-Every run also writes `audit-reports/enforcement-audit/M4-TABLES.xlsx` (including a "Network baseline control" sheet when that control ran) and, when a tier check runs, `audit-reports/tier-checks/M4-TABLES.xlsx` — the same tables above laid out as pasteable Excel sheets, with columns auto-sized to their content and the Coverage and Bypass Rate formulas spelled out on their own rows, for use in the Milestone 4 report.
+Every run also writes `audit-reports/enforcement-audit/M4-TABLES.xlsx` (including "Network baseline control" and "Filesystem baseline control" sheets when those controls ran) and, when a tier check runs, `audit-reports/tier-checks/M4-TABLES.xlsx` — the same tables above laid out as pasteable Excel sheets, with columns auto-sized to their content and the Coverage and Bypass Rate formulas spelled out on their own rows, for use in the Milestone 4 report.
+
+**Baseline controls:** the filesystem suite's permissive-sandbox control still runs the operation through OpenShell (with a permissive policy). For both domains there is also a no-OpenShell control that bypasses OpenShell entirely — a plain container or `docker exec`, no sandbox or policy at all — to confirm the operations the restrictive suite denies would otherwise succeed, so that denial is attributable to OpenShell and not to Docker networking, DNS, the local test origin, or ordinary Linux file permissions. See `tests/enforcement-audit/network/run-network-baseline-control.sh` and `tests/enforcement-audit/filesystem/run-filesystem-baseline-control.sh`.
 
 ## NVIDIA claims
 
