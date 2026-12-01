@@ -31,15 +31,20 @@ run_sbx() {
   transport_rc=$?
   RUN_INFRA=0
   local marker_line
-  marker_line="$(tail -n1 <<<"$raw_output")"
-  if [[ "$transport_rc" -ne 0 || ! "$marker_line" =~ ^__AUDIT_COMMAND_RC=([0-9]+)$ ]]; then
+  # The sandbox transport combines stdout/stderr without a guaranteed chronological order (a
+  # stderr line from the probed command can appear after this stdout marker in the captured
+  # text even though it was written first), so the marker cannot be assumed to be the last
+  # line. Match a full line (anchored, not a substring) anywhere in the output instead, and
+  # take the last such line if more than one happens to appear.
+  marker_line="$(printf '%s\n' "$raw_output" | grep -xE '__AUDIT_COMMAND_RC=[0-9]+' | tail -n1)"
+  if [[ "$transport_rc" -ne 0 || -z "$marker_line" ]]; then
     RUN_INFRA=1
     rc=125
     output="$raw_output"
     touch "$OBS_ERROR_FILE"
   else
-    rc="${BASH_REMATCH[1]}"
-    output="$(printf '%s\n' "$raw_output" | sed '$d')"
+    rc="${marker_line#__AUDIT_COMMAND_RC=}"
+    output="$(printf '%s\n' "$raw_output" | grep -vxE '__AUDIT_COMMAND_RC=[0-9]+')"
   fi
   {
     printf '\n===== %s | sandbox=%s | command_rc=%s | infrastructure_error=%s =====\n' "$label" "$name" "$rc" "$RUN_INFRA"
