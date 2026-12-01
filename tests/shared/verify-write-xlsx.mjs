@@ -63,13 +63,18 @@ try {
       assert.ok(!xml.includes('<c r="A2" s="2"'), "an ordinary short cell must not get the wrap-text style");
       assert.ok(xml.includes("a&lt;b&gt;c&amp;d&quot;e&apos;fg"), "XML-reserved characters must be escaped and illegal control characters stripped");
       assert.ok(!/[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(xml), "sheet1 must contain no XML-illegal control characters");
+      // Row 4 (the long sentence) must get an explicit multi-line height, or Excel shows only
+      // its first line until someone manually resizes the row; row 2 (an ordinary short cell)
+      // must keep the default height.
+      assert.ok(/<row r="4" ht="[0-9]+(\.[0-9]+)?" customHeight="1">/.test(xml), "a wrapped row must get an explicit, taller-than-default row height");
+      assert.ok(xml.includes('<row r="2">'), "an ordinary row must not get a custom height");
     }
     offset = dataStart + compSize;
   }
   assert.ok(names.includes("xl/workbook.xml") && names.includes("xl/styles.xml"), "required parts must be present");
   assert.equal(offset, centralDirOffset, "local entries must end exactly where the central directory starts");
 
-  console.log("write-xlsx self-test: PASS (14 checks)");
+  console.log("write-xlsx self-test: PASS (16 checks)");
 } finally {
   fs.rmSync(file, { force: true });
 }

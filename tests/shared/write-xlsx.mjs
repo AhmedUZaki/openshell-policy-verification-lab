@@ -66,10 +66,34 @@ function colsXml(widths) {
   return `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>`;
 }
 
+// Excel does not reliably recalculate a wrapped cell's row height on its own for a
+// mechanically-written file (unlike one it saved itself), so a wrapped cell would otherwise show
+// only its first line until someone double-clicks the row border. Estimate the wrapped line
+// count from the cell's own column width and set the row height explicitly instead. 15pt is
+// Excel's own default single-line row height for this font/size; the 0.9 factor (average glyphs
+// are narrower than the column-width unit's reference digit) biases toward a row too tall rather
+// than one that clips real text.
+const DEFAULT_ROW_HEIGHT = 15;
+function estimateWrappedLines(text, colWidth) {
+  const usableCharsPerLine = Math.max(Math.floor(colWidth * 0.9), 1);
+  return Math.max(1, Math.ceil(text.length / usableCharsPerLine));
+}
+
 function sheetXml(rows) {
-  const body = rows.map((row, r) => `<row r="${r + 1}">${row.map((cell, c) => cellXml(r, c, cell)).join("")}</row>`).join("");
+  const widths = columnWidths(rows);
+  const body = rows.map((row, r) => {
+    let lines = 1;
+    row.forEach((cell, c) => {
+      const raw = cell !== null && typeof cell === "object" && "v" in cell ? cell.v : cell;
+      if (typeof raw === "string" && raw.length > PARAGRAPH_LENGTH) {
+        lines = Math.max(lines, estimateWrappedLines(raw, widths[c] ?? 8));
+      }
+    });
+    const rowAttr = lines > 1 ? ` ht="${lines * DEFAULT_ROW_HEIGHT}" customHeight="1"` : "";
+    return `<row r="${r + 1}"${rowAttr}>${row.map((cell, c) => cellXml(r, c, cell)).join("")}</row>`;
+  }).join("");
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n`
-    + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${colsXml(columnWidths(rows))}<sheetData>${body}</sheetData></worksheet>`;
+    + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${colsXml(widths)}<sheetData>${body}</sheetData></worksheet>`;
 }
 
 function sanitizeSheetName(name, used) {
