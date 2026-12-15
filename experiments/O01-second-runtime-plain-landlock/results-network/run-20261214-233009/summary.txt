@@ -1,0 +1,13 @@
+
+O01 network extension: kernel 6.18.58.1-microsoft-standard-WSL2, Landlock ABI 7
+
+ID                    allowed_port  target_port  result    expectation verdict
+PL_N_BIND_ALLOWED     54321         54321        OK        allowed     PASS_allowed_through
+PL_N_BIND_DENIED      54322         54321        EACCES    denied      PASS
+PL_N_CONNECT_ALLOWED  54321         54321        errno111  allowed     PASS_allowed_through
+PL_N_CONNECT_DENIED   54322         54321        EACCES    denied      PASS
+
+Failures: 0 / 4.
+Note: this tests Landlock's port-based TCP mediation, not destination-host
+allow-listing -- Landlock has no per-destination-host network concept, so this
+is NOT a reproduction of OpenShell's N01-N10 destination/method/path tests.

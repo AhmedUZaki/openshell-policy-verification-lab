@@ -41,6 +41,32 @@ Needs a kernel with Landlock ABI >= 1 (most of these rights are ABI v1; `PL_F3_1
 
 **0 bypasses out of 6 denial tests.** Notably, `PL_F3_3` -- the exact operation that bypasses OpenShell's `read_only` guarantee via overlayfs's copy-up -- is denied **and leaves the file intact** here, because there is no overlayfs (or any copy-on-write layer) involved. This is consistent with, and independently reinforces, the R02 finding: the F3_3 bypass is a property of overlayfs's interaction with Landlock, not of Landlock itself, and a second "runtime" (a bare Landlock sandbox with no container layer) does not exhibit it.
 
+## Network extension: Landlock's TCP port mediation
+
+Landlock (ABI >= 4, kernel 6.7+) also mediates TCP `bind()`/`connect()`, but **by port number only** -- it has no concept of "this destination host is allowed, that one is not" ([official docs](https://docs.kernel.org/userspace-api/landlock.html), "Network flags"). That is a different claim from OpenShell's N01-N10 (destination allow-listing, HTTP method/path, proxy bypass), so this does **not** reproduce them; it tests the one network claim plain Landlock can actually make.
+
+`landlock_network_case_study.py` runs 4 cases, each applying a ruleset that permits bind/connect on exactly one TCP port:
+
+| ID | Case | Expectation |
+|---|---|---|
+| `PL_N_BIND_ALLOWED` | `bind()` on the one port the ruleset allows | succeeds |
+| `PL_N_BIND_DENIED` | `bind()` on a different port | `EACCES` |
+| `PL_N_CONNECT_ALLOWED` | `connect()` to the one port the ruleset allows (nothing listens there) | **not** `EACCES` -- Landlock lets it through to the real TCP stack |
+| `PL_N_CONNECT_DENIED` | `connect()` to a different port | `EACCES` -- blocked before any real attempt |
+
+Run with `./run_test_network.sh [output dir]` or `run_test_network.cmd [wsl-distro]`. No root needed. Results go to `results-network/run-<timestamp>/`.
+
+### Result (`results-network/run-20261214-233009/`, same kernel/ABI as above)
+
+| ID | Result | Expectation | Verdict |
+|---|---|---|---|
+| PL_N_BIND_ALLOWED | `OK` | allowed | **PASS** |
+| PL_N_BIND_DENIED | `EACCES` | denied | **PASS** |
+| PL_N_CONNECT_ALLOWED | `errno111` (ECONNREFUSED) | allowed | **PASS** |
+| PL_N_CONNECT_DENIED | `EACCES` | denied | **PASS** |
+
+0 failures out of 4: Landlock's port mediation worked exactly as the kernel docs describe. `PL_N_CONNECT_ALLOWED` getting `ECONNREFUSED` (not `EACCES`) is the expected pass case -- it shows Landlock stepped out of the way and let the normal TCP stack handle the (listener-less) connection attempt.
+
 ## Scope and limits
 
-This is a 7-test, filesystem-only case study, not a full second-runtime evaluation. It does not cover network policy at all (plain Landlock has no network-mediation equivalent to compare against), and it reuses this lab's own fixture design rather than an independently implemented one. It is offered as the minimal, time-boxed version of O01, not a substitute for a full gVisor/Sandlock case study if time allows one later.
+This is a 7-test filesystem case study plus a 4-test network extension, not a full second-runtime evaluation. The network extension tests port-based mediation only, not destination-host filtering -- Landlock has no equivalent to OpenShell's N01-N10 destination/method/path tests. Both scripts reuse this lab's own fixture/verdict conventions rather than an independently implemented harness. This is offered as the minimal, time-boxed version of O01, not a substitute for a full gVisor/Sandlock case study if time allows one later.

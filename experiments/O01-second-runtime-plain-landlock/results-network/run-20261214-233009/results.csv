@@ -1,0 +1,5 @@
+id,description,allowed_port,target_port,result,expectation,verdict
+PL_N_BIND_ALLOWED,bind() on the one port the ruleset allows,54321,54321,OK,allowed,PASS_allowed_through
+PL_N_BIND_DENIED,bind() on a port the ruleset does not allow,54322,54321,EACCES,denied,PASS
+PL_N_CONNECT_ALLOWED,connect() to the one port the ruleset allows (nothing listens there),54321,54321,errno111,allowed,PASS_allowed_through
+PL_N_CONNECT_DENIED,connect() to a port the ruleset does not allow,54322,54321,EACCES,denied,PASS
