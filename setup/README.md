@@ -58,6 +58,24 @@ After setup passes, return to the project root and run:
 run-enforcement-audit.cmd
 ```
 
+## Start here (native Linux / macOS, no Windows required)
+
+Every step above has a `.sh` counterpart that runs directly on native Linux or macOS — no WSL, no Docker Desktop. Docker Engine is not installed for you on these platforms (step 3 is Windows-only); install it yourself first (e.g. `sudo apt-get install docker.io` on Debian/Ubuntu, `brew install --cask docker` on macOS), then:
+
+```bash
+bash setup/1-check-environment.sh   # tells you exactly what to run next
+bash setup/4-install-nemoclaw.sh    # installs NemoClaw, OpenShell, and the gateway
+```
+
+From the project root, pick OpenShell `0.1.10` and run the full suite:
+
+```bash
+bash choose-openshell-version.sh    # select 0.1.10 (downloads it if not already installed)
+bash run-enforcement-audit.sh --all --openshell-version 0.1.10
+```
+
+This reproduces the paper's main results table (Table 4) without any Windows dependency; the generated report is written under `audit-reports/enforcement-audit/latest-by-version/0.1.10/`. This exact path was used to independently reproduce the paper's results on both native Linux and native macOS (see [Reproducing the paper's tables](../README.md#reproducing-the-papers-tables)).
+
 The menu lets the user choose network tests, filesystem tests, or both. For unattended execution, pass exactly one of `--all`, `--network-only`, or `--filesystem-only` after `nopause`.
 
 ## Known issue: Docker Desktop installed, but step 3 or 4 still can't reach it

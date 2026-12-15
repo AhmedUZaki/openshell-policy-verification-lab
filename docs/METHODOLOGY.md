@@ -55,7 +55,7 @@ OpenShell 0.0.116 answers a disallowed request with an HTTP 403 from its proxy, 
 
 - The reference development run used the environment recorded in `docs/VERSIONS.md`; macOS and a separate native Linux host were not empirically executed during that review.
 - Local HTTPS origins improve determinism but do not reproduce every public-network condition.
-- Thirty-six predefined probes cannot demonstrate the absence of untested bypasses; the defensible assurance boundary is defined in the "Bounded assurance statement" section of `docs/CLAIMS.md`.
+- Thirty-seven predefined probes cannot demonstrate the absence of untested bypasses; the defensible assurance boundary is defined in the "Bounded assurance statement" section of `docs/CLAIMS.md`.
 - Shared implementation paths can make multiple failing tests manifestations of one finding.
 - Product semantics and mediation scope can change across versions, so every conclusion must name the tested run and environment.
 - A passing control shows that the tested operation was viable in that setup; it does not eliminate every possible confounder.

@@ -1,6 +1,6 @@
 # Versions
 
-This table records the reference environment used while developing the lab. It is not evidence that another user's run used the same components. The signed Windows/WSL run completed on 2026-11-22 re-recorded OpenShell `0.0.116` and kernel `6.18.58.1-microsoft-standard-WSL2`; generated reports remain the authority for each run.
+This table records the reference environment used while developing the lab. It is not evidence that another user's run used the same components. The signed Windows/WSL run completed on 2026-12-03 (run ID `20261203-203513-1347`) re-recorded OpenShell `0.0.116` and kernel `6.18.58.1-microsoft-standard-WSL2`; generated reports remain the authority for each run.
 
 ## OpenShell versions under comparison
 
@@ -8,9 +8,9 @@ The component table further down is the **reference** environment. The lab can a
 
 | Role | OpenShell | Status |
 |---|---|---|
-| Baseline (reference above) | `0.0.116` | Measured: signed full run on 2026-11-22 |
-| Candidate | `0.1.9` | Measured: all 36 tests on 2026-11-22. The lab's scripts were written against 0.0.116; this version is run through the same scripts, so an incompatibility shows up as `INCOMPLETE`, never as a pass |
-| Latest stable (2026-11-26) | `0.1.10` | Filesystem suite (26 tests) measured on 2026-11-26 through `--filesystem-only --openshell-version 0.1.10`: 20 PASS, 1 FAIL (F3_3), 1 EXPECTED, 4 LANDLOCK-LIMITATION, 0 INCONCLUSIVE. The network suite was not run on it. F3_3 alone was also run 5 times on each release from 0.1.1 to 0.1.10 in a separate repository (see `docs/upstream-analysis/truncation-F3_1-F3_3.md`) |
+| Baseline (reference above) | `0.0.116` | Measured: signed full run on 2026-12-03 (run ID `20261203-203513-1347-os0.0.116`): 29 PASS, 2 FAIL (F3_1, F3_3), 2 EXPECTED, 4 LANDLOCK-LIMITATION, 0 INCONCLUSIVE |
+| Candidate | `0.1.9` | Measured: all 37 tests on 2026-12-03 (run ID `20261203-203513-1347-os0.1.9`): 30 PASS, 1 FAIL (F3_3), 2 EXPECTED, 4 LANDLOCK-LIMITATION, 0 INCONCLUSIVE. The lab's scripts were written against 0.0.116; this version is run through the same scripts, so an incompatibility shows up as `INCOMPLETE`, never as a pass |
+| Latest stable (2026-11-26) | `0.1.10` | Full suite (37 tests: 10 network, 27 filesystem) measured on 2026-12-03 through `--all --openshell-version 0.1.10` (run ID `20261203-203513-1347-os0.1.10`): 30 PASS, 1 FAIL (F3_3), 2 EXPECTED, 4 LANDLOCK-LIMITATION, 0 INCONCLUSIVE. F3_3 alone was also run 5 times on each release from 0.1.1 to 0.1.10 in a separate repository (see `docs/upstream-analysis/truncation-F3_1-F3_3.md`) |
 
 The change between baseline and candidate is explained in `docs/upstream-analysis/truncation-F3_1-F3_3.md`: F3_1 is explained by the Landlock ABI (V2 to V3) and passes on 0.1.9; F3_3 is **not** explained by the ABI and still fails on 0.1.9.
 
@@ -49,7 +49,7 @@ A host may be marked empirically validated only when all of the following are re
 
 | Host | Portable tooling | Full enforcement suite |
 |---|---|---|
-| Windows 11 x86-64 through WSL 2 | Passed locally and in GitHub Actions (windows-latest) | Signed full run completed locally on 2026-11-22; analysis reported 28 `PASS`, 2 `FAIL`, 2 `EXPECTED`, 4 `LANDLOCK-LIMITATION`, 0 missing/inconclusive |
+| Windows 11 x86-64 through WSL 2 | Passed locally and in GitHub Actions (windows-latest) | Signed full run completed locally on 2026-12-03 (run ID `20261203-203513-1347-os0.0.116`); analysis reported 29 `PASS`, 2 `FAIL`, 2 `EXPECTED`, 4 `LANDLOCK-LIMITATION`, 0 missing/inconclusive |
 | macOS Apple Silicon | Passed in GitHub Actions (macos-latest), run for commit `0521b04` | Not yet empirically validated |
 | Ubuntu 24.04 native | Passed in GitHub Actions (ubuntu-latest), run for commit `0521b04` | Not yet empirically validated on a separate native host |
 
