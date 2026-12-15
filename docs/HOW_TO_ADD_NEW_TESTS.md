@@ -32,7 +32,7 @@ These four files all hold a **predefined, closed list** of test IDs. A new test 
 | File | What to add |
 |---|---|
 | `tests/enforcement-audit/analyze-results.mjs` | Add the ID to `networkIds` or `filesystemIds` (the `Set` literals, ~line 120–127) |
-| `tests/enforcement-audit/test-names.mjs` | Add an `[English, Arabic]` short name |
+| `tests/enforcement-audit/test-names.mjs` | Add an English short name |
 | `docs/CLAIMS.md` | Add a row to the matching probe table (predefine ID, core/extended, probe command, expected outcome) **before** you run it — this is what makes the result a test rather than an observation |
 | `docs/CLAIMS.md`, "Claim-to-test coverage" table | Map the new ID to the assurance area it strengthens (or add a new row if it's a genuinely new area) |
 

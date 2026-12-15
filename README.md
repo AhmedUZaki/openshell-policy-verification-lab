@@ -16,6 +16,7 @@ Separately, three **metamorphic** checks compare the real, vendored NemoClaw Res
 ## Contents
 
 - [Platform support](#platform-support)
+  - [Docker Desktop configuration](#docker-desktop-configuration-windowswsl2-macos)
 - [One-command execution](#one-command-execution)
 - [Runner options](#runner-options)
 - [Testing other OpenShell versions](#testing-other-openshell-versions)
@@ -36,6 +37,18 @@ Separately, three **metamorphic** checks compare the real, vendored NemoClaw Res
 | Intel macOS or native Windows without WSL 2 | Not supported by this runner | Use a supported host above |
 
 This is not a claim that every machine with one of these operating systems will work. Port 443 must be free on Windows/WSL and Linux; ports 443 and 444 must be free on macOS. Docker must be reachable by the current user, and the machine must meet the pinned NemoClaw requirements. The main runner is portable; `tests/enforcement-audit/network/run-legacy-openshell-probes.sh` is a retained Linux/WSL-only historical helper and is not part of N01–F1_2.
+
+### Docker Desktop configuration (Windows/WSL2, macOS)
+
+The sandbox supervisor runs in a container with host networking and connects back to its gateway at `127.0.0.1`; on Docker Desktop this requires **Settings → Resources → Network → Enable host networking**, or the network tests cannot reach the gateway at all:
+
+![Docker Desktop settings, Network section, with "Enable host networking" switched on.](setup/images/docker-host-networking.png)
+
+Docker Desktop also only reaches the WSL2 distribution the enforcement suite runs in (`Ubuntu-24.04`) when WSL integration for that distro is enabled under **Settings → Resources → WSL integration**:
+
+![Docker Desktop's WSL integration settings, with "Enable integration with my default WSL distro" switched off.](setup/images/docker-wsl-integration.png)
+
+See [`setup/README.md`](setup/README.md) for the full troubleshooting walkthrough if Docker Desktop reports as running but is still unreachable.
 
 ## One-command execution
 
@@ -238,6 +251,7 @@ Table numbers below match the M6 submission (`Ahmed_Chen_Iliiasova_M6/M6.tex`); 
 | [`docs/upstream-analysis/truncation-F3_1-F3_3.md`](docs/upstream-analysis/truncation-F3_1-F3_3.md) | The F3_1/F3_3 truncation findings and their upstream root cause. |
 | [`policies/README.md`](policies/README.md) | Which test scripts consume which policy file. |
 | [`setup/README.md`](setup/README.md) | Environment setup and per-version/per-OS caveats. |
+| [`docs/HOW_TO_ADD_NEW_TESTS.md`](docs/HOW_TO_ADD_NEW_TESTS.md) | How to add a new network or filesystem test and wire its ID into the rest of the pipeline. |
 
 ## License
 

@@ -107,7 +107,7 @@ function render(ar) {
   const t = (en, arabic) => (ar ? arabic : en);
   const head = ["| ", t("Test", "الاختبار"), " | ", t("Description", "الوصف"), " | ", versions.map((entry) => `\`${entry.version}\``).join(" | "), " |"].join("");
   const separator = `|---|---|${versions.map(() => "---").join("|")}|`;
-  const row = (id) => `| ${id} | ${cell(testNames[id]?.[ar ? 1 : 0] ?? "")} | ${versions.map((entry) => `\`${statusOf(entry, id)}\``).join(" | ")} |`;
+  const row = (id) => `| ${id} | ${cell(testNames[id] ?? "")} | ${versions.map((entry) => `\`${statusOf(entry, id)}\``).join(" | ")} |`;
   return [
     `# ${t("OpenShell version comparison", "مقارنة إصدارات OpenShell")}`,
     "",

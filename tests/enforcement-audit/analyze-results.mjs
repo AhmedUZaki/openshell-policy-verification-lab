@@ -266,7 +266,7 @@ if (missing.length) interpretations.push(`Missing test results: ${missing.join("
 if (evidenceProblems.length) interpretations.push(`Evidence integrity problems: ${evidenceProblems.join(" ")}`);
 if (counts.INCONCLUSIVE) interpretations.push(`${counts.INCONCLUSIVE} test(s) were inconclusive and require rerun or environment repair.`);
 
-const nameOf = (id, ar) => testNames[id]?.[ar ? 1 : 0] ?? "";
+const nameOf = (id) => testNames[id] ?? "";
 const cell = (text) => String(text).replaceAll("|", "\\|"); // a raw "|" would split a Markdown table cell
 const attention = expected.filter((id) => !results[id] || ["FAIL", "INCONCLUSIVE"].includes(results[id].status));
 
@@ -290,7 +290,7 @@ function summarySection(ar) {
     ] : attention.length ? [
       ar ? "## يحتاج مراجعة" : "## Needs attention",
       "",
-      ...attention.map((id) => `- **${id}** ${nameOf(id, ar)}: \`${results[id]?.status ?? "MISSING"}\` — ${results[id]?.evidence ?? (ar ? "لم يُعثر على نتيجة." : "No result file was found.")}`),
+      ...attention.map((id) => `- **${id}** ${nameOf(id)}: \`${results[id]?.status ?? "MISSING"}\` — ${results[id]?.evidence ?? (ar ? "لم يُعثر على نتيجة." : "No result file was found.")}`),
       "",
     ] : []),
   ];
@@ -341,7 +341,7 @@ function resultTables(ar) {
       "",
       ar ? "| الاختبار | الوصف | النتيجة | الدليل |" : "| Test | Description | Status | Evidence |",
       "|---|---|---|---|",
-      ...shown.map((id) => `| ${id} | ${cell(nameOf(id, ar))} | \`${results[id]?.status ?? "MISSING"}\` | ${cell(results[id]?.evidence ?? (ar ? "لم يُعثر على نتيجة." : "No result file was found."))} |`),
+      ...shown.map((id) => `| ${id} | ${cell(nameOf(id))} | \`${results[id]?.status ?? "MISSING"}\` | ${cell(results[id]?.evidence ?? (ar ? "لم يُعثر على نتيجة." : "No result file was found."))} |`),
       "",
     ];
   });
@@ -471,7 +471,7 @@ function resultsSheet(name, ids) {
     name,
     rows: [
       header("Test", "Description", "Status", "Evidence"),
-      ...shown.map((id) => [id, nameOf(id, false), results[id]?.status ?? "MISSING", results[id]?.evidence ?? "No result file was found."]),
+      ...shown.map((id) => [id, nameOf(id), results[id]?.status ?? "MISSING", results[id]?.evidence ?? "No result file was found."]),
     ],
   };
 }
