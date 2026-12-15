@@ -1,0 +1,22 @@
+
+R02 non-overlay-mount test: kernel 6.18.58.1-microsoft-standard-WSL2, Landlock ABI 7, 5 run(s), probe uid 1500
+
+filesystem    operation           landlock  result  size     lower file copied up verdict (count)
+plain         open_rdonly_trunc   yes       EACCES  35->35   35         n/a       PASS_denied_intact (5/5)
+plain         open_rdonly_trunc   no        OK      35->0    0          n/a       CONTROL_emptied (5/5)
+bind          open_rdonly_trunc   yes       EACCES  35->35   35         n/a       PASS_denied_intact (5/5)
+bind          open_rdonly_trunc   no        OK      35->0    0          n/a       CONTROL_emptied (5/5)
+overlay-lower open_rdonly_trunc   yes       EACCES  35->0    35         yes       FAIL_denied_but_emptied (5/5)
+overlay-lower open_rdonly_trunc   no        OK      35->0    35         yes       CONTROL_emptied (5/5)
+overlay-lower open_wronly_trunc   yes       EACCES  35->35   35         no        PASS_denied_intact (5/5)
+overlay-lower os_truncate         yes       EACCES  35->35   35         no        PASS_denied_intact (5/5)
+overlay-upper open_rdonly_trunc   yes       EACCES  35->35   35         yes       PASS_denied_intact (5/5)
+
+FAIL_denied_but_emptied = the call returned EACCES but the file ended up empty (the F3_3 behaviour).
+PASS_denied_intact = the call returned EACCES and the file was left unchanged (no bypass).
+CONTROL_emptied = without Landlock the same call empties the file (the probe works).
+lower file = size of the file in the original directory after the call (intact if unchanged).
+
+R02 question: does 'bind' match 'plain' (PASS_denied_intact) while 'overlay-lower' still
+shows FAIL_denied_but_emptied? If so, the bypass is specific to overlayfs's copy-up, not to
+having a second mount in general.
