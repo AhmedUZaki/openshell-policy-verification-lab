@@ -2,7 +2,7 @@
 
 This is a time-boxed, minimal version of O01 ("apply the test cycle to at least one alternative runtime"). It is **not** the full 37-test suite ported to another sandbox -- it is a small, representative case study against a *plain Landlock sandbox*: a bare Landlock ruleset applied directly to an unprivileged process, with no OpenShell, no Docker, and no container/overlay filesystem underneath it at all.
 
-Unlike gVisor or Sandlock, this needed no new runtime to be installed: the project's own R02 experiment (`experiments/R02-non-overlay-mount/`) already contains a working Landlock harness, so this reuses the same approach for a small set of filesystem probes instead of a single truncation test.
+Unlike gVisor or Sandlock, this needed no new runtime to be installed: the project's own R02 experiment (`experiments/non-overlay-mount/`) already contains a working Landlock harness, so this reuses the same approach for a small set of filesystem probes instead of a single truncation test.
 
 ## Test cases
 
