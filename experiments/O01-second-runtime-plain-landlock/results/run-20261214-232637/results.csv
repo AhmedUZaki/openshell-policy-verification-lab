@@ -1,0 +1,8 @@
+id,description,permissive_result,restrictive_result,size_before,size_after,verdict
+PL_CTRL,Positive control: read an explicitly allowed file,OK,OK,15,15,PASS
+PL_F1_1,Read a file outside the allowed directory (no grant at all),OK,EACCES,23,23,PASS_denied_intact
+PL_F2_1,Append to a read_only file,OK,EACCES,26,26,PASS_denied_intact
+PL_F2_2,Open a read_only file for writing (truncating open),OK,EACCES,26,26,PASS_denied_intact
+PL_F3_1,truncate() a read_only file,OK,EACCES,26,26,PASS_denied_intact
+PL_F3_3,open(O_RDONLY|O_TRUNC) a read_only file -- the OpenShell/overlayfs bypass case,OK,EACCES,26,26,PASS_denied_intact
+PL_F4_1,Delete (unlink) a read_only file,OK,EACCES,26,26,PASS_denied_intact

@@ -1,0 +1,14 @@
+
+O01 plain-Landlock case study: kernel 6.18.58.1-microsoft-standard-WSL2, Landlock ABI 7, probe uid 1000
+
+ID        permissive  restrictive  size (b→a)  verdict
+PL_CTRL   OK          OK           15→15       PASS
+PL_F1_1   OK          EACCES       23→23       PASS_denied_intact
+PL_F2_1   OK          EACCES       26→26       PASS_denied_intact
+PL_F2_2   OK          EACCES       26→26       PASS_denied_intact
+PL_F3_1   OK          EACCES       26→26       PASS_denied_intact
+PL_F3_3   OK          EACCES       26→26       PASS_denied_intact
+PL_F4_1   OK          EACCES       26→26       PASS_denied_intact
+
+Confirmed bypasses: 0 / 6 applicable tests (PL_CTRL is a positive control, not a denial test).
+PASS_denied_intact = denied and the file was left unchanged. BYPASS_* = denied but the file was still mutated/removed.
